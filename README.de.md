@@ -81,6 +81,30 @@
 
 **[Das ganze Beispiel Schritt für Schritt →](docs/beispiel-nation.md)**
 
+## ✅ Was bereits geht
+
+Mit den Funktionen dieses Werkzeugs ist schon eine komplette Datei entstanden, die die **DDR**
+wiederherstellt. Sie selbst ist nicht Teil des Plugins.
+
+| Damit gebaut | So könntest du fragen |
+|:--|:--|
+| 🌍 Erloschene Nation wiederbelebt, mit Europa-Koeffizienten | *Belebe Land X wieder und mach es zum Mitglied in Europa.* |
+| 🏙️ Städte dem Land zugeordnet | *Ordne alle Städte in diesem Gebiet Land X zu.* |
+| 👕 Vereine samt zweiten Mannschaften umgezogen | *Verschiebe diese Vereine nach Land X, die Reserven auch.* |
+| 🏆 Vier Ligaebenen, Pokal, Supercup, Reserveliga | *Lege vier Ligen mit Auf- und Abstieg an, dazu Pokal und Supercup.* |
+| 📅 Saisontermine, Transferfenster, Winterpause | *Winterpause von Mitte Dezember bis Mitte Februar.* |
+| ✏️ Verein, Stadion und Wettbewerb umbenannt | *Benenne das Stadion von Verein X um.* |
+| 👥 Nationalität nach Geburtsort geändert | *Alle, die in diesen Städten geboren sind, bekommen die Nationalität von Land X.* |
+
+*„Damit gebaut“ heißt: Die Datei wurde so erzeugt. Nicht jeder Punkt ist über mehrere Spielzeiten
+im Spiel geprüft.*
+
+**🧪 Neu und noch nicht erprobt:** Personensuche nach Namen, Kader, Vereins- und Stadiondetails, der
+direkte Weg von der Änderung zur `.fmf` und die Auswertung des Fehlerprotokolls.
+
+**⛔ Noch nicht im Plugin:** Zeitungen, Sender und Journalisten sowie Regionalstaffeln ohne
+Aufstiegsplayoff.
+
 ## ⚙️ So läuft es ab
 
 ```mermaid

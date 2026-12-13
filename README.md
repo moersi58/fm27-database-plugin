@@ -81,6 +81,30 @@
 
 **[The whole example step by step →](docs/example-nation.md)**
 
+## ✅ What already works
+
+The functions of this tool have already produced a complete file that restores **East Germany**.
+That file is not part of the plugin.
+
+| Built with it | How you could ask |
+|:--|:--|
+| 🌍 Vanished nation revived, with European coefficients | *Revive country X and make it a member in Europe.* |
+| 🏙️ Cities assigned to the country | *Assign all cities in this area to country X.* |
+| 👕 Clubs moved, reserve sides included | *Move these clubs to country X, reserves too.* |
+| 🏆 Four league levels, cup, super cup, reserve league | *Create four divisions with promotion and relegation, a cup and a super cup.* |
+| 📅 Season dates, transfer windows, winter break | *Winter break from mid December to mid February.* |
+| ✏️ Club, stadium and competition renamed | *Rename the stadium of club X.* |
+| 👥 Nationality changed by birthplace | *Everyone born in these cities gets the nationality of country X.* |
+
+*"Built with it" means the file was produced this way. Not every item has been verified over several
+seasons in the game.*
+
+**🧪 New and not yet tried:** people search by name, squads, club and stadium details, the direct way
+from a change to an `.fmf`, and reading the error log.
+
+**⛔ Not in the plugin yet:** newspapers, broadcasters and journalists, and regional divisions without
+a promotion playoff.
+
 ## ⚙️ How it works
 
 ```mermaid
