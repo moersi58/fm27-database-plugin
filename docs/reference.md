@@ -235,8 +235,10 @@ given is written. The result carries `notes`, for example about usual values lef
   are written in a generic shape and reported in `notes`.
 - A preferred move, a second nation, a squad number, the potential and attributes written by the
   plugin are identical to what the editor writes for the same change.
-- Not verified: loading created people in the game. Not possible: removing people from the base
-  database.
+- `"mode": "delete"` with `dbid` and `rdui` removes a person, also one of the base database, with the
+  same `DELE` entry the editor's Delete button writes. `people_find(delete=True, out_path=...)` writes
+  such a list for a whole group (`nation_dbid`, `born_from`, `born_to`, `club_dbid`, birthplace).
+- Not verified: loading created people in the game, and that the game honours removals.
 
 ### Media and journalists
 

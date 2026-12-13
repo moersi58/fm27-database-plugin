@@ -33,7 +33,7 @@
 
 <table>
 <tr>
-<td width="33%" valign="top" align="center"><h3>👤<br/>Players &amp; staff</h3>Create or change: attributes, positions, contract, potential, history, injuries, relationships</td>
+<td width="33%" valign="top" align="center"><h3>👤<br/>Players &amp; staff</h3>Create, change or remove: attributes, positions, contract, potential, history, injuries, relationships</td>
 <td width="33%" valign="top" align="center"><h3>🛡️<br/>Clubs &amp; places</h3>Edit and rename clubs, stadiums, cities and competitions</td>
 <td width="33%" valign="top" align="center"><h3>🏆<br/>Leagues &amp; cups</h3>Your own pyramids with promotion, relegation, regional groups, play-offs, dates</td>
 </tr>
@@ -55,6 +55,7 @@
 | *Everyone born in these cities gets the nationality of country X.* | Many people at once |
 | *Four divisions with promotion and relegation, plus a cup.* | A complete league system |
 | *Invent a local newspaper for my town with me.* | A new paper with its journalists |
+| *Remove everyone born from 2008 on.* | First the count, then your go-ahead |
 | *Merge my two files.* | First the list of conflicts, then your decision |
 | *I started a career with it. Were there errors?* | The game's error log, explained |
 
@@ -126,12 +127,12 @@ Tell it to read `skills/fm27-editor/SKILL.md` and `recipes.md` from that folder 
 ## 🧭 Where things stand
 
 > [!NOTE]
-> Early version. The newer building blocks (players and staff, media, regional groups with direct promotion, merging) pass automated tests but have not been tried in the game yet. The East Germany file has not been checked over several seasons either.
+> Early version. The newer building blocks (players and staff, media, regional groups with direct promotion, merging, removing people) pass automated tests but have not been tried in the game yet. The East Germany file has not been checked over several seasons either.
 
 **Not possible yet**
 
 - Creating new nations.
-- Creating referees and agents (changing works), and removing people from the base database.
+- Creating referees and agents (changing and removing works).
 - Looking up media that exist only in the game's database.
 - Mixing direct promotion and a play-off within one regional level.
 

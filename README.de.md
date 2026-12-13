@@ -33,7 +33,7 @@
 
 <table>
 <tr>
-<td width="33%" valign="top" align="center"><h3>👤<br/>Spieler &amp; Personal</h3>Neu anlegen oder ändern: Attribute, Positionen, Vertrag, Potenzial, Laufbahn, Verletzungen, Beziehungen</td>
+<td width="33%" valign="top" align="center"><h3>👤<br/>Spieler &amp; Personal</h3>Anlegen, ändern oder entfernen: Attribute, Positionen, Vertrag, Potenzial, Laufbahn, Verletzungen, Beziehungen</td>
 <td width="33%" valign="top" align="center"><h3>🛡️<br/>Vereine &amp; Orte</h3>Vereine, Stadien, Städte und Wettbewerbe bearbeiten und umbenennen</td>
 <td width="33%" valign="top" align="center"><h3>🏆<br/>Ligen &amp; Pokale</h3>Eigene Pyramiden mit Auf- und Abstieg, Regionalstaffeln, Playoffs, Terminen</td>
 </tr>
@@ -55,6 +55,7 @@
 | *Alle aus diesen Städten bekommen die Nationalität von Land X.* | Viele Personen auf einmal |
 | *Vier Ligen mit Auf- und Abstieg, dazu ein Pokal.* | Komplettes Ligasystem |
 | *Erfinde mit mir eine Regionalzeitung für meine Stadt.* | Neue Zeitung samt Journalisten |
+| *Entferne alle, die ab 2008 geboren sind.* | Erst die Anzahl, dann dein Ja |
 | *Führe meine beiden Dateien zusammen.* | Erst die Konfliktliste, dann deine Entscheidung |
 | *Ich habe damit eine Karriere gestartet. Gab es Fehler?* | Auswertung des Fehlerprotokolls |
 
@@ -126,12 +127,12 @@ Lass zuerst `skills/fm27-editor/SKILL.md` und `recipes.md` aus diesem Ordner les
 ## 🧭 Stand der Dinge
 
 > [!NOTE]
-> Frühe Version. Die neueren Bausteine (Spieler und Personal, Medien, Regionalstaffeln mit direktem Aufstieg, Zusammenführen) sind automatisch getestet, aber noch nicht im Spiel erprobt. Auch die DDR-Datei ist nicht über mehrere Spielzeiten geprüft.
+> Frühe Version. Die neueren Bausteine (Spieler und Personal, Medien, Regionalstaffeln mit direktem Aufstieg, Zusammenführen, Personen entfernen) sind automatisch getestet, aber noch nicht im Spiel erprobt. Auch die DDR-Datei ist nicht über mehrere Spielzeiten geprüft.
 
 **Das geht noch nicht**
 
 - Neue Nationen anlegen.
-- Schiedsrichter und Berater neu anlegen (ändern geht) und Personen aus der Grunddatenbank löschen.
+- Schiedsrichter und Berater neu anlegen (ändern und löschen geht).
 - Medien nachschlagen, die nur in der Datenbank des Spiels stehen.
 - Direkten Aufstieg und Playoff in einer Regionalebene mischen.
 

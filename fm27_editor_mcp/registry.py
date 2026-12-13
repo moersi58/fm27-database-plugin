@@ -1056,20 +1056,27 @@ def db_build_fmf(out_path: str, entities: list | None = None, spec_path: str = "
                          author=author, verify_version="27.0.0", overwrite=overwrite)
     result["xml_path"] = str(xml_path)
     result["entities_in_spec"] = len(items)
+    removed = sum(1 for i in items if str(i.get("mode") or i.get("action") or "").lower() == "delete")
+    if removed:
+        result["people_removed"] = removed
+        compiler.notes.append(f"{removed} people are removed. The editor writes the same entry; "
+                              "that the game honours it is not verified yet.")
     result["notes"] = compiler.notes
     return result
 
 
 @register_tool(
     "people_find",
-    "Find people in the base database by name and/or nationality, optionally "
-    "narrowed by birthplace (birth nation, birth city DBIDs, or a lat/lon polygon). "
-    "Returns dbid, rdui, names, birth date, nationality and birth city. Pass name, "
-    "nation_dbid or both. Name search matches every word of name, ignoring case and "
+    "Find people in the base database by name, nationality, birth date range "
+    "and/or a club's squad, optionally narrowed by birthplace (birth nation, birth city DBIDs, or a lat/lon polygon). "
+    "Returns dbid, rdui, names, birth date, nationality and birth city. Pass at least "
+    "one of name, nation_dbid, born_from, born_to or club_dbid. Name search matches every word of name, ignoring case and "
     "accents; the first one builds a local name cache and takes about a minute. With "
     "out_path and set_attrs it writes a spec file that applies set_attrs (e.g. "
     "{\"nationality\": <nation dbid>}) to every match, ready for "
-    "db_build_fmf(spec_path=...). Reads people_db.dat by a heuristic record scan: it "
+    "db_build_fmf(spec_path=...). With out_path and delete=true instead, the spec "
+    "removes every match from the database; tell the user the count and get their "
+    "go-ahead before building it. Reads people_db.dat by a heuristic record scan: it "
     "can miss people, so treat the result as a candidate list.",
     {"type": "object", "properties": {
         "nation_dbid": {"type": "integer", "description": "Nationality to search"},
@@ -1078,32 +1085,42 @@ def db_build_fmf(out_path: str, entities: list | None = None, spec_path: str = "
         "birth_city_dbids": {"type": "array", "items": {"type": "integer"}},
         "polygon": {"type": "array", "items": {"type": "array", "items": {"type": "number"}},
                     "description": "[[lat, lon], ...] around the birthplaces"},
+        "born_from": {"type": "string", "default": "", "description": "Born on or after, yyyy-mm-dd"},
+        "born_to": {"type": "string", "default": "", "description": "Born on or before, yyyy-mm-dd"},
+        "club_dbid": {"type": "integer", "description": "Only players in this club's squads"},
+        "delete": {"type": "boolean", "default": False,
+                   "description": "Write a spec that removes the matches"},
         "set_attrs": {"type": "object"},
         "out_path": {"type": "string", "default": ""},
         "limit": {"type": "integer", "default": 20}}})
 def people_find(nation_dbid: int | None = None, birth_nation_dbid: int | None = None,
                 birth_city_dbids: list | None = None, polygon: list | None = None,
                 set_attrs: dict | None = None, out_path: str = "", limit: int = 20,
-                name: str = "") -> dict:
+                name: str = "", born_from: str = "", born_to: str = "",
+                club_dbid: int | None = None, delete: bool = False) -> dict:
     import json
     from pathlib import Path
     import people_index
 
-    if bool(out_path) != bool(set_attrs):
-        return {"ok": False, "error": "out_path and set_attrs belong together"}
+    if set_attrs and delete:
+        return {"ok": False, "error": "set_attrs and delete exclude each other"}
+    if bool(out_path) != bool(set_attrs or delete):
+        return {"ok": False, "error": "out_path goes with set_attrs or delete"}
     try:
         found = people_index.find_people(
             None if nation_dbid is None else int(nation_dbid), name=name,
             birth_nation_dbid=birth_nation_dbid,
-            birth_city_dbids=birth_city_dbids, polygon=polygon)
+            birth_city_dbids=birth_city_dbids, polygon=polygon,
+            born_from=born_from, born_to=born_to, club_dbid=club_dbid)
     except ValueError as exc:
         return {"ok": False, "error": str(exc)}
     people = found["people"]
     result = {"ok": True, "count": len(people), "records_scanned": found["records_scanned"],
               "skipped_without_id": found["skipped_without_id"], "sample": people[:int(limit)]}
     if out_path:
+        change = {"mode": "delete"} if delete else {"attrs": set_attrs}
         spec = {"entities": [{"table": "person", "dbid": p["dbid"], "rdui": p["rdui"],
-                              "attrs": set_attrs} for p in people]}
+                              **change} for p in people]}
         Path(out_path).write_text(json.dumps(spec), encoding="utf-8")
         result["spec_path"] = out_path
     return result

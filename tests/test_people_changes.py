@@ -67,6 +67,22 @@ class TestPeopleChanges(unittest.TestCase):
         self.assertEqual(written, {"ADDR", "Pfna", "Psna", "Pdob", "Pnti", "Pcti", "Pwes",
                                    "Pace", "Pamc", "PDac", "PDmv", "Ptyp"})
 
+    def test_delete_is_one_entry_like_the_editors(self):
+        records, _, _ = self._changes({"table": "person", "mode": "delete", "dbid": 19337931, "rdui": 19337931})
+        (record,) = records
+        self.assertEqual([(f.tag, f.wtype) for f in record.fields],
+                         [("dtty", 0x11), ("duni", 0x0F), ("prty", 0x02), ("nwvl", 0x03),
+                          ("vers", 0x12), ("rdui", 0x01), ("ISCF", 0x03)])
+        self.assertEqual(record.get("prty").value, "DELE")
+        self.assertEqual(record.get("duni").value, (19337931, 19337931))
+        self.assertIs(record.get("nwvl").value, True)
+
+    def test_delete_refuses_anything_else(self):
+        with self.assertRaises(ValueError):
+            self._changes({"table": "person", "mode": "delete", "dbid": 1})
+        with self.assertRaises(ValueError):
+            self._changes({"table": "person", "mode": "delete", "dbid": 1, "rdui": 1, "attrs": {"height": 1}})
+
     def test_staff_uses_the_non_player_columns(self):
         records, _, _ = self._changes(STAFF)
         self.assertEqual(self._value(records, "ADDR").get("dcty").value, "\x00\x00\x00\x01")

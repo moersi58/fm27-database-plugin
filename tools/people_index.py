@@ -314,12 +314,16 @@ def find_people(
     birth_nation_dbid: int | None = None,
     birth_city_dbids: list | None = None,
     polygon: list | None = None,
+    born_from: str = "",
+    born_to: str = "",
+    club_dbid: int | None = None,
     db_dir: Path | None = None,
     index_path: Path | None = None,
 ) -> dict:
-    """People by nationality and/or name. All filters are combined with AND."""
-    if nation_dbid is None and not name:
-        raise ValueError("pass nation_dbid, name or both")
+    """People by nationality, name, birth date and/or squad. All filters are combined with AND."""
+    if nation_dbid is None and club_dbid is None and not (name or born_from or born_to):
+        raise ValueError("pass nation_dbid, name, born_from, born_to or club_dbid")
+    born_from, born_to = (datetime.date.fromisoformat(d).isoformat() if d else "" for d in (born_from, born_to))
     words = _fold(name).split()
     if name and not words:
         raise ValueError("name is empty")
@@ -333,9 +337,24 @@ def find_people(
     if nation_dbid is not None:
         where.append("nation_dbid = ?")
         params.append(nation_dbid)
+    # ISO dates compare as text; people without a readable birth date never match
+    if born_from:
+        where.append("birth_date >= ?")
+        params.append(born_from)
+    if born_to:
+        where.append("birth_date <= ?")
+        params.append(born_to)
+    index = build(db_dir=base, out_path=index_path)
+    if club_dbid is not None:
+        squad = by_person_index([person for _team, person in db_index.squad_rows(int(club_dbid))],
+                                db_dir=base, index_path=index_path)
+        if not squad:
+            return {"people": [], "records_scanned": 0, "skipped_without_id": 0}
+        where.append(f"person_index IN ({','.join('?' * len(squad))})")
+        params.extend(squad)
     order = " ORDER BY (sort_name != ?), sort_name"
     params.append(" ".join(words))
-    rows = _query(build(db_dir=base, out_path=index_path), " AND ".join(where) + order, params)
+    rows = _query(index, " AND ".join(where or ["1"]) + order, params)
     if name and len(rows) > _MAX_NAME_MATCHES:
         raise ValueError(f"more than {_MAX_NAME_MATCHES} people match {name!r}; add a nationality or a longer name")
 

@@ -56,6 +56,14 @@ in the database; the game fills it.
   earlier in the same list: `"disliked_people": [{"person": {...}, "level": 70}]`.
 - A club created earlier in the same list can be named as the person's `club`.
 
+## Remove people
+
+One person: `{"table": "person", "mode": "delete", "dbid": .., "rdui": ..}` in `db_build_fmf`. A group:
+`people_find(..., delete=True, out_path="remove.json")`, then `db_build_fmf(spec_path=...)`. Groups
+are chosen with `nation_dbid`, `born_from`, `born_to`, `club_dbid` (players only) and the birthplace
+filters, all combined with AND. Tell the user the count and get their go-ahead before building.
+People without a readable id or birth date are not matched, so report `skipped_without_id`.
+
 ## Newspapers, broadcasters, fan media and journalists
 
 `db_build_fmf` with `media_source` and `journalist` entities; a create needs no id:

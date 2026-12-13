@@ -397,7 +397,9 @@ class XmlToFmfCompiler:
         if in_db_changes and parent_id == "db_changes":
             has_iscf = any(f.tag == "ISCF" and bool(f.value) for f in fields)
             has_dbci = any(f.tag == "DBCI" for f in fields)
-            if has_iscf and not has_dbci:
+            # the editor writes no DBCI on the entry of its Delete button
+            deletion = any(f.tag == "prty" and f.value == "DELE" for f in fields)
+            if has_iscf and not has_dbci and not deletion:
                 sig = "|".join(
                     f"{f.tag}={f.value!r}"
                     for f in fields

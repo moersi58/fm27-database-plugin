@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """db_changes for people (table 1): players, staff and everyone else with a person record.
 
-Used by db_changes_compiler for entities with table "person", "player" or "staff".
+Used by db_changes_compiler for entities with table "person", "player" or "staff",
+mode create, update or delete.
 The field codes come from the editor's schema, the record shapes from .fmf files that
 create people. Only what the caller gives is written; the game fills the rest.
 """
@@ -391,12 +392,27 @@ def _missing_usual(person_type: int, codes: set) -> list[str]:
     return [name for name, code in usual.items() if code not in codes]
 
 
+def _delete(compiler, item: dict) -> tuple[str, int, int, list[str]]:
+    """Removes a person, written the way the editor writes its Delete button."""
+    extra = sorted(_collect_attrs(item))
+    if extra:
+        raise ValueError(f"delete takes only dbid and rdui, not: {', '.join(extra)}")
+    if item.get("dbid") is None or (item.get("rdui") is None and item.get("uid") is None):
+        raise ValueError("person delete needs dbid plus rdui or uid (see people_find)")
+    dbid, uid = _identity(compiler, item, "update", "")
+    meta = {"property": db_schema.pack_property("DELE"), "is_client_field": True}
+    record = _record(compiler, uid, meta, '\t\t\t<boolean id="new_value" value="true"/>')
+    return str(dbid), dbid, uid, [record]
+
+
 def compile_entity(compiler, item: dict) -> tuple[str, int, int, list[str]]:
     """One person spec -> (label, dbid, uid, records). Notes go to compiler.notes."""
     table = str(item.get("table") or item.get("type") or "").strip().lower()
     mode = str(item.get("mode") or item.get("action") or "update").lower()
+    if mode == "delete":
+        return _delete(compiler, item)
     if mode not in ("create", "update"):
-        raise ValueError(f"invalid mode {mode!r}; expected 'create' or 'update'")
+        raise ValueError(f"invalid mode {mode!r}; expected 'create', 'update' or 'delete'")
     if not compiler.schema["tables"].get("pers"):
         raise ValueError("db_schema has no person table: rebuild the caches (fm27-editor-mcp init)")
     attrs = _collect_attrs(item)
