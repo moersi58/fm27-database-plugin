@@ -1,5 +1,5 @@
 {
-  "name": "fm27-editor",
+  "name": "fm27-database-builder",
   "version": "0.2.0",
   "description": "Build your own Football Manager 27 database extensions and leagues by describing them to Claude.",
   "author": {

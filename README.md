@@ -1,4 +1,53 @@
-# fm27-editor-mcp
+# FM27 Database Builder – Claude Code Plugin
+
+**English** · [Deutsch](README.de.md)
+
+Build your own **Football Manager 27** database extensions and league systems by describing them to
+Claude in plain language.
+
+The plugin contains the tools and the instructions Claude needs. It contains **no database changes
+and no game data**: everything is read from your own installation, on your own machine.
+
+> Early version: the newest features have not been fully tested in the game yet.
+
+## What you can do
+
+- Rename or edit clubs, stadiums, cities and competitions
+- Create league systems with promotion, relegation and cups
+- Move clubs to another nation or revive a nation that no longer exists
+- Change many people at once, for example their nationality by birthplace
+- Build a ready-to-load `.fmf` file and read the game's error log afterwards
+
+## Installation
+
+You need:
+
+- your own copies of Football Manager 27 and the FM27 Editor (Steam)
+- [Claude Code](https://claude.com/claude-code)
+- [uv](https://docs.astral.sh/uv/) (Windows: `winget install --id=astral-sh.uv -e`)
+
+In Claude Code:
+
+```text
+/plugin marketplace add moersi58/fm27-database-claude-plugin
+/plugin install fm27-database-builder@fm27-database-claude-plugin
+```
+
+Restart Claude Code and say **"set up the FM27 editor"**. After that just ask, for example:
+
+- "Rename club X and build it as an .fmf."
+- "Create a second-tier league for nation X with 16 clubs."
+- "I started a career with the file. What does the game log say?"
+
+## Credits
+
+Based on [fm27-editor-mcp](https://github.com/fmmodder/fm27-editor-mcp) by fmmodder (MIT), extended
+with database extension tools and packaged as a plugin. Not affiliated with Sports Interactive or
+SEGA.
+
+---
+
+# Technical reference
 
 Standalone MCP server and Python tools to build, check, and pack **Football Manager 27** (`.fmf`) editor data from JSON/CSV or XML, with no Editor GUI needed.
 
@@ -11,26 +60,6 @@ Standalone MCP server and Python tools to build, check, and pack **Football Mana
 - **Safe plan/apply workflow (`data_get`, `data_set`, `plan_verify`, `plan_apply`, `plan_revert`)**: Surgical, hash-locked XML mutations with pre-image backups and rollback.
 - **Sync to FM27 (`sync_to_game`, `list_editor_data`)**: Copies compiled `.fmf` packs into FM27's `editor data` folder.
 
-## Claude Code plugin
-
-For people who want to build their own database extensions by describing them in plain language.
-The plugin contains the tools and the instructions for Claude, but no database changes and no game
-data. You need [Claude Code](https://claude.com/claude-code),
-[uv](https://docs.astral.sh/uv/) and your own copies of FM27 and the FM27 Editor.
-
-In Claude Code:
-
-```text
-/plugin marketplace add OWNER/fm27-editor-mcp
-/plugin install fm27-editor@fm27-editor-mcp
-```
-
-Restart Claude Code and say "set up the FM27 editor". After that ask for what you want, for example:
-
-- "Rename club X and build it as an .fmf."
-- "Create a second-tier league for nation X with 16 clubs."
-- "I started a career with the file. What does the game log say?"
-
 ## Prerequisites
 
 - Python 3.11+ (`cryptography` and `zstandard` install automatically via `pip`, with no system `zstd` CLI required)
@@ -41,8 +70,8 @@ Restart Claude Code and say "set up the FM27 editor". After that ask for what yo
 ### Windows 10 / 11
 
 ```powershell
-git clone https://github.com/fmmodder/fm27-editor-mcp.git
-cd fm27-editor-mcp
+git clone https://github.com/moersi58/fm27-database-claude-plugin.git
+cd fm27-database-claude-plugin
 py -3 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -e .
@@ -54,8 +83,8 @@ fm27-editor-mcp status
 ### macOS (Apple Silicon & Intel)
 
 ```bash
-git clone https://github.com/fmmodder/fm27-editor-mcp.git
-cd fm27-editor-mcp
+git clone https://github.com/moersi58/fm27-database-claude-plugin.git
+cd fm27-database-claude-plugin
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e .
@@ -70,8 +99,8 @@ Note for macOS: base-DB lookup, schema introspection, surgical XML editing, and 
 
 ```bash
 sudo apt update && sudo apt install -y python3 python3-venv python3-pip
-git clone https://github.com/fmmodder/fm27-editor-mcp.git
-cd fm27-editor-mcp
+git clone https://github.com/moersi58/fm27-database-claude-plugin.git
+cd fm27-database-claude-plugin
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e .
@@ -86,8 +115,8 @@ Works with native Steam (`~/.local/share/Steam`), Flatpak Steam, and Ubuntu Snap
 
 ```bash
 sudo pacman -S --needed python
-git clone https://github.com/fmmodder/fm27-editor-mcp.git
-cd fm27-editor-mcp
+git clone https://github.com/moersi58/fm27-database-claude-plugin.git
+cd fm27-database-claude-plugin
 python -m venv .venv
 source .venv/bin/activate
 pip install -e .

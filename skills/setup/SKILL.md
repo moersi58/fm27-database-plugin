@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Use for the first-time setup of the fm27-editor plugin, after an update of it or of FM27, or when its tools are missing or report missing caches.
+description: Use for the first-time setup of the fm27-database-builder plugin, after an update of it or of FM27, or when its tools are missing or report missing caches.
 ---
 
 # Set up the FM27 editor tools
