@@ -102,10 +102,12 @@ wiederherstellt. Sie selbst ist nicht Teil des Plugins.
 im Spiel geprüft.*
 
 **🧪 Neu und noch nicht erprobt:** Personensuche nach Namen, Kader, Vereins- und Stadiondetails, der
-direkte Weg von der Änderung zur `.fmf` und die Auswertung des Fehlerprotokolls.
+direkte Weg von der Änderung zur `.fmf`, die Auswertung des Fehlerprotokolls, Zeitungen, Sender,
+Fanmedien und Journalisten anlegen und ändern, Regionalstaffeln mit direktem Aufstieg und das
+Zusammenführen mehrerer `.fmf`-Dateien mit Konfliktliste.
 
-**⛔ Noch nicht im Plugin:** Zeitungen, Sender und Journalisten sowie Regionalstaffeln ohne
-Aufstiegsplayoff.
+**⛔ Noch nicht im Plugin:** Medien nachschlagen, die nur in der Datenbank des Spiels stehen, sowie
+direkter Aufstieg und Playoff gemischt in einer Regionalebene.
 
 ## ⚙️ So läuft es ab
 

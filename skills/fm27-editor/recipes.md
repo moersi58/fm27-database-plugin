@@ -25,6 +25,25 @@ own team, and `unresolved` counts entries that could not be matched to a person.
 and `out_path`, then `db_build_fmf(spec_path=...)`. Report the match count and that the scan can
 miss people.
 
+## Newspapers, broadcasters, fan media and journalists
+
+`db_build_fmf` with `media_source` and `journalist` entities; a create needs no id:
+
+    {"table": "media_source", "mode": "create", "attrs": {"name": "<name>", "types": ["newspaper"],
+     "period": "weekly", "scope": "regional", "style": "broadsheet", "city": <city dbid>,
+     "nations": [<nation dbid>], "clubs": [<club dbid>], "competitions": [<comp dbid>]}}
+    {"table": "journalist", "mode": "create", "attrs": {"first_name": "<first>", "second_name": "<second>",
+     "date_of_birth": "1984-05-02", "nation": <nation dbid>, "employer": "<name of the media source>"}}
+
+Take names, places, clubs and how many entries from the user. `schema_find` shows the allowed values
+of `types`, `period`, `scope` and `style`. To change an entry from an existing file, get `dbid` and
+`rdui` with `media_find(fmf_path)` and use `"mode": "update"`.
+
+## Combine several files
+
+`pack_merge(inputs)` without `out_path` only reports. Show the user the conflicts and let them choose
+which file wins before writing with `on_conflict`.
+
 ## A new league system for a nation
 
 Write a `pyramid.json` (see `${CLAUDE_PLUGIN_ROOT}/examples/new_caledonia/`), then
@@ -33,7 +52,9 @@ relegation, cups and season dates before writing it.
 
 - Give every new competition a `three_letter_name` and colours (`fg_colour`, `bg_colour`,
   `trim_colour`). Without them the league screen in the game can fail.
-- Regional divisions are only generated with a promotion playoff.
+- Regional groups: with `top_playoff` on the tier they form one competition and go up through the
+  play-off; without it each group is a division of its own with direct promotion and relegation
+  (`promotion_places` and `relegation_places` are tier totals, split evenly). Mixing both is not built.
 
 ## Move clubs into another nation
 

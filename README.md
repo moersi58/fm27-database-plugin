@@ -102,10 +102,12 @@ That file is not part of the plugin.
 seasons in the game.*
 
 **🧪 New and not yet tried:** people search by name, squads, club and stadium details, the direct way
-from a change to an `.fmf`, and reading the error log.
+from a change to an `.fmf`, reading the error log, creating and changing newspapers, broadcasters,
+fan media and journalists, regional divisions with direct promotion, and merging several `.fmf` files
+with a list of conflicts.
 
-**⛔ Not in the plugin yet:** newspapers, broadcasters and journalists, and regional divisions without
-a promotion playoff.
+**⛔ Not in the plugin yet:** looking up media that only exist in the game's own database, and mixing
+direct promotion with a playoff in one regional level.
 
 ## ⚙️ How it works
 

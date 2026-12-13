@@ -135,6 +135,7 @@ class XmlToFmfCompiler:
     def __init__(self, binary_map: dict | None = None):
         self.bmap = binary_map if binary_map is not None else xml_binary_map.build()
         self.xml_to_4cc: dict[str, str] = self.bmap["xml_to_4cc"]
+        self.xml_to_4cc.setdefault("old_value", "odvl")
         self.bitflag_4cc: set[str] = set(self.bmap["bitflag_4cc"])
         self.scoped_enums: dict[str, dict[str, int]] = self.bmap["scoped_enums"]
         self.field_enums: dict[str, dict[str, int]] = self.bmap["field_enums"]
@@ -337,7 +338,7 @@ class XmlToFmfCompiler:
                 return fmf_codec.WT_FLAGS, struct.pack(">I", mask & 0xFFFFFFFF).decode("latin-1")
 
             if val == "":
-                if eff_id in ("new_value", "old_value"):
+                if eff_id in ("new_value", "old_value", "curl"):
                     return fmf_codec.WT_STRING, ""
                 return fmf_codec.WT_NULL, None
 

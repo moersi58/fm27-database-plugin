@@ -668,8 +668,11 @@ def db_free_ids(entity_type: str, count: int = 1) -> list:
     "Turn entity specs into an FM27 <list id='db_changes'> XML block. Each entity "
     "is an object of the form {table, mode, dbid, attrs} (aliases {type, action, "
     "dbid, columns} are also accepted): table is one of nation, city, stadium, "
-    "club, comp, local_region, person; mode is create or update (person: update only, "
-    "with dbid and rdui from people_find); dbid is required and must "
+    "club, comp, local_region, person, media_source, journalist; mode is create or update "
+    "(person: update only, with dbid and rdui from people_find). media_source and journalist "
+    "attrs: see recipes.md in the fm27-editor skill; their ids are chosen for you on create, "
+    "and an existing one is referred to by dbid plus rdui from media_find. For the other "
+    "tables dbid is required and must "
     "come from db_free_ids for a create, never invented, because an invented id "
     "collides with a real row and the editor keeps whichever it loaded first; attrs "
     "maps database column codes (Cnam, Cprs, ...) or friendly aliases to values. "
@@ -685,6 +688,23 @@ def db_compile_changes(entities: list) -> dict:
     return {"xml": xml, "entities": {t: {k: {"dbid": v[0], "uid": v[1]}
                                          for k, v in d.items()}
                                      for t, d in mapping.items()}}
+@register_tool(
+    "media_find",
+    "List the media sources and journalists that a .fmf creates or renames, with dbid, rdui "
+    "and uid, so db_compile_changes can change them or connect to them. It reads the given "
+    "file only; media that exist only in the game's base database are not listed.",
+    {"type": "object", "properties": {
+        "fmf_path": {"type": "string"},
+        "query": {"type": "string", "default": "", "description": "Part of a name"}},
+     "required": ["fmf_path"]})
+def media_find(fmf_path: str, query: str = "") -> list:
+    import media_changes
+    from pathlib import Path
+    needle = query.strip().lower()
+    return [e for e in media_changes.media_in_fmf(Path(fmf_path))
+            if needle in str(e.get("name", "")).lower()]
+
+
 @register_tool(
     "pyramid_compile",
     "Compile a declarative pyramid.json bundle directory, plus its optional "
@@ -1083,6 +1103,52 @@ def pack_preflight_packs(paths: list[str]) -> dict:
     import pack_preflight
     from pathlib import Path
     return pack_preflight.packs_report([Path(p) for p in paths])
+
+
+@register_tool(
+    "pack_merge",
+    "Merge two or more .fmf packs into one. Identical changes are kept once; different values "
+    "for the same field, two rows under one id and two rules files for the same competition or "
+    "nation are reported as conflicts. With on_conflict='report' (default) nothing is written "
+    "while there is a conflict; 'first' or 'last' lets the earlier or later input win. An id "
+    "collision cannot be resolved this way. Leave out_path empty to only check. Inputs are not "
+    "changed. Passing does not certify that the game loads or simulates the result.",
+    {"type": "object", "properties": {
+        "inputs": {"type": "array", "items": {"type": "string"}, "description": ".fmf paths, in order of priority"},
+        "out_path": {"type": "string", "default": ""},
+        "on_conflict": {"type": "string", "enum": ["report", "first", "last"], "default": "report"},
+        "title": {"type": "string", "default": ""},
+        "description": {"type": "string", "default": ""},
+        "author": {"type": "string", "default": ""},
+        "overwrite": {"type": "boolean", "default": False}},
+     "required": ["inputs"]})
+def pack_merge(inputs: list[str], out_path: str = "", on_conflict: str = "report", title: str = "",
+               description: str = "", author: str = "", overwrite: bool = False) -> dict:
+    from pathlib import Path
+    import pack_merge as merger
+
+    paths = [Path(p) for p in inputs]
+    for src in paths:
+        if not src.is_file():
+            return {"ok": False, "error": f"input not found: {src}"}
+    dst = Path(out_path) if out_path else None
+    if dst:
+        if any(dst.resolve() == src.resolve() for src in paths):
+            return {"ok": False, "error": "out_path must not be one of the inputs"}
+        if dst.exists() and not overwrite:
+            return {"ok": False, "error": f"destination exists (pass overwrite=True): {dst}"}
+        pre = _plan().preconditions("rules", destination=dst)
+        if not pre["ok"]:
+            return {"ok": False, "error": "refused by destination precondition: " + "; ".join(pre["refused"]),
+                    "probes": pre["probes"]}
+    try:
+        report, doc, extras = merger.merge(paths, on_conflict)
+    except (ValueError, KeyError) as exc:
+        return {"ok": False, "error": str(exc)}
+    if dst and doc is not None:
+        merger.write(doc, extras, dst, title or dst.stem, description, author or "fm27-editor-mcp")
+        report["out_path"] = str(dst)
+    return report
 
 
 @register_tool(

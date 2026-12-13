@@ -316,6 +316,49 @@ class TestPyramidCompiler(unittest.TestCase):
             self.assertEqual(_int(crounds[-1], "record[@id='stage_name']/integer[@id='DBID']"), 20)
             self.assertIsNone(cup.find("./list[@id='stages']/record/record[@id='shared_round_data']/record[@id='draw_date']"))
 
+    def test_regional_tier_without_playoff_renders_separate_divisions(self):
+        cfg = _dprk_sample_config()
+        cfg["rules_mode"] = "advanced"
+        cfg["cups"] = []
+        regional = cfg["tiers"][3]
+        del regional["top_playoff"]
+        regional["promotion_places"] = 4
+        cfg["tiers"][2]["relegation_places"] = 4
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg_path = Path(tmp) / "pyramid.json"
+            cfg_path.write_text(json.dumps(cfg), encoding="utf-8")
+            out_path = Path(tmp) / "out.xml"
+            res = pc.compile_bundle(cfg_path, out_path, strict_semantics=False)
+            self.assertTrue(res["tree_check"]["ok"], res["tree_check"])
+            root = ET.fromstring(out_path.read_text(encoding="utf-8"))
+        files = root.findall("./list[@id='files']/record")
+        parents = [f for f in files if f.find("list[@id='child_competitions']") is not None]
+        self.assertEqual(len(parents), 1)
+        parent = parents[0]
+        self.assertEqual(parent.find("string[@id='file_type']").get("value"), "international")
+        children = [r.find("record[@id='competition']/integer[@id='DBID']").get("value")
+                    for r in parent.findall("./list[@id='child_competitions']/record")]
+        self.assertEqual(len(children), 4)
+        for dbid in children:
+            own = [f for f in files if f.find("list[@id='stages']/record/string[@id='id']") is not None
+                   and f.find("record[@id='competition']/integer[@id='DBID']").get("value") == dbid]
+            self.assertEqual(len(own), 1)
+            stage = own[0].find("list[@id='stages']/record")
+            self.assertEqual(stage.find("record[@id='promotion']/integer[@id='number_places']").get("value"), "1")
+            self.assertEqual(stage.find("integer[@id='minimum_number_teams']").get("value"), "3")
+            self.assertEqual(stage.find("integer[@id='maximum_number_teams']").get("value"), "11")
+        rows = root.findall("./list[@id='files']/record/list[@id='division_levels']/record/integer[@id='number_child_competitions']")
+        self.assertEqual([r.get("value") for r in rows], ["4"])
+
+    def test_separate_regional_divisions_reject_uneven_split(self):
+        cfg = _dprk_sample_config()
+        regional = cfg["tiers"][3]
+        del regional["top_playoff"]
+        regional["promotion_places"] = 3
+        cfg["tiers"][2]["relegation_places"] = 3
+        with self.assertRaisesRegex(ValueError, "divide by 4"):
+            pc.validate_pyramid_config(cfg)
+
     def test_regional_playoff_plan_rejects_impossible_brackets(self):
         tier = _dprk_sample_config()["tiers"][3]
         self.assertEqual(pc.regional_playoff_plan(tier)["round_teams"], [8, 4])

@@ -196,9 +196,9 @@ Override any path via environment variables:
 |---|---|
 | Environment & sync | `game_folder`, `env_status`, `list_editor_data`, `sync_to_game`, `rebase_xml`, `compile_runbook` |
 | Base DB lookup | `db_version`, `db_lookup` (supports `division_dbid` filter), `club_squad`, `db_free_ids`, `db_compile_changes`, `pack_preflight_country` |
-| Database extensions | `db_build_fmf` (entity specs straight to `.fmf`), `people_find` (by name, nationality and birthplace, heuristic), `game_log_check` |
+| Database extensions | `db_build_fmf` (entity specs straight to `.fmf`), `people_find` (by name, nationality and birthplace, heuristic), `media_find` (media and journalists of a `.fmf`), `game_log_check` |
 | Schema | `schema_find`, `schema_node`, `schema_tree` |
-| Declarative build & `.fmf` | `pyramid_compile` (with L2.5 checks), `compile_fmf`, `fmf_inspect` (cbd `rlgr`, `PLgn`, `meta_verf`, `fles_count`, `fles_comps`), `pack_preflight_packs`, `europe_bundle` |
+| Declarative build & `.fmf` | `pyramid_compile` (with L2.5 checks), `compile_fmf`, `fmf_inspect` (cbd `rlgr`, `PLgn`, `meta_verf`, `fles_count`, `fles_comps`), `pack_preflight_packs`, `pack_merge`, `europe_bundle` |
 | Surgical XML editing | `data_get`, `data_set`, `plan_verify`, `plan_apply`, `plan_revert`, `applied_plans` |
 | Optional Editor CLI | `scenario_build`, `scenario_validate`, `set_test_mode`, `run_tests`, `read_editor_log` |
 
@@ -217,7 +217,36 @@ after a game update or a change of database version.
 plus the XML next to it. Ways to reach common goals: `skills/fm27-editor/recipes.md`.
 
 People are updated with `{"table": "person", "dbid": ..., "rdui": ..., "attrs": {"nationality": ...}}`.
-`people_find` locates them in `people_db.dat`. New people cannot be created.
+`people_find` locates them in `people_db.dat`. New people cannot be created, except journalists.
+
+### Media and journalists
+
+Tables `media_source` and `journalist`, mode `create` or `update`. A create chooses its own ids
+(`dbid` is optional). An existing entry is named by `dbid` plus `rdui`, which `media_find` reads from
+a `.fmf`; media that exist only in the game's base database cannot be looked up.
+
+| Table | Attributes |
+|---|---|
+| `media_source` | `name`, `url`, `types`, `period`, `scope`, `style`, `city`, `continent`, `nations`, `competitions`, `clubs`, `attends_press_conferences`, `is_fake` |
+| `journalist` | `first_name`, `second_name`, `date_of_birth`, `gender`, `city_of_birth`, `nation`, `favourite_clubs`, `employer`, plus person and journalist columns (`Ppro`, `Jhon`, ...) |
+
+`types`, `nations`, `competitions`, `clubs` and `favourite_clubs` add rows; nothing is removed.
+`employer` is a media source created earlier in the same list, or `{"dbid": .., "rdui": ..}`. A
+competition from another pack is given as `{"dbid": .., "uid": ..}`.
+
+### Regional levels
+
+A tier with `children` and a `top_playoff` is one competition with groups and a promotion play-off.
+Without `top_playoff` but with promotion or relegation places, each child is a division of its own;
+both numbers are tier totals and must divide by the number of children. A child may set `teams`,
+`min_teams`, `max_teams` and any other tier setting.
+
+### Merging packs
+
+`pack_merge` writes one `.fmf` from several. Identical changes are kept once. It reports different
+values for one field, two rows under one id and two rules files for the same competition or nation;
+`on_conflict` `first` or `last` settles everything but id collisions. Rules for several nations in one
+file are not verified in the game.
 
 ## Reading the base database
 

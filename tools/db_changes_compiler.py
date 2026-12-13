@@ -28,6 +28,7 @@ from xml.sax.saxutils import quoteattr
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import db_index  # noqa: E402
 import db_schema  # noqa: E402
+import media_changes  # noqa: E402
 
 VERSION = 3754
 ADDR_TABLE = 55
@@ -706,6 +707,11 @@ class DbChangesCompiler:
 
         for item in entities:
             raw_table = str(item.get("table") or item.get("type") or "").strip().lower()
+            if raw_table in media_changes.MEDIA_TABLES + media_changes.JOURNALIST_TABLES:
+                index_type, label, dbid, uid, recs = media_changes.compile_entity(self, item)
+                records.extend(recs)
+                created_or_updated.setdefault(index_type, {})[label] = (dbid, uid)
+                continue
             if raw_table not in ENTITY_TO_SCHEMA:
                 raise ValueError(f"unsupported table {raw_table!r}")
             schema_table = ENTITY_TO_SCHEMA[raw_table]

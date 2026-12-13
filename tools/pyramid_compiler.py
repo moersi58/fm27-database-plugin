@@ -429,6 +429,13 @@ def validate_pyramid_config(cfg: dict) -> None:
                 f"and tier {idx+2} ({lower['name']}, up={up})"
             )
 
+    for idx, tier in enumerate(tiers):
+        if not has_separate_divisions(tier):
+            continue
+        regional_divisions(tier)
+        if (idx and tiers[idx - 1].get("bottom_playoff")) or (idx + 1 < len(tiers) and tiers[idx + 1].get("top_playoff")):
+            raise ValueError(f"{tier.get('name')}: a play-off into separate regional divisions is not supported")
+
     # Cup knockout round arithmetic check
     for cup in cfg.get("cups") or []:
         rounds = cup.get("rounds") or []
@@ -573,6 +580,55 @@ ROUND_STGN = {8: 17, 4: 18, 2: 20}
 PLAYOFF_STGN = 117
 
 
+def has_separate_divisions(tier: dict) -> bool:
+    """A regional tier without a play-off: each group is a division of its own with direct pro/rel."""
+    return bool(tier.get("children")) and not tier.get("top_playoff") and bool(
+        int(tier.get("promotion_places", 0)) or int(tier.get("relegation_places", 0)))
+
+
+def regional_divisions(tier: dict) -> list[dict]:
+    """The groups of a separate-divisions tier as ordinary leagues. The tier's promotion and
+    relegation places are totals and split evenly; a group may override any other tier setting."""
+    children, name = tier["children"], tier.get("name")
+    base = {k: v for k, v in tier.items()
+            if k not in ("children", "top_playoff", "bottom_playoff", "name", "teams", "dbid", "_dbid")}
+    for key in ("promotion_places", "relegation_places"):
+        total = int(tier.get(key, 0))
+        if total % len(children):
+            raise ValueError(f"{name}: {key} ({total}) must divide by {len(children)} regional divisions")
+        base[key] = total // len(children)
+    out = []
+    for child in children:
+        league = {**base, **child}
+        for key in ("promotion_places", "relegation_places"):
+            league[key] = base[key]
+        # Relegation from above rarely splits evenly over regions, so the size may move.
+        teams = int(league["teams"])
+        league.setdefault("min_teams", max(2, teams - 4))
+        league.setdefault("max_teams", teams + 4)
+        out.append(league)
+    return out
+
+
+def _render_regional_parent(tier: dict, level: int, comp_ref, season_start: dt.date, season_end: dt.date,
+                            start_year: int, branch: int = 0) -> str:
+    """The file that ties separate regional divisions to their level; it has no stages of its own."""
+    I, S, B, L, R = _I, _S, _B, _L, _R
+    overlaps = season_end.year > season_start.year
+    record = R(None, [
+        I("version", 999), S("type", "division"), I("level", level), I("year", season_start.year), I("year_interval", 1),
+        I("base_year", season_start.year), I("start_year", start_year), I("discipline_index", 0),
+        R("date_range", [S("start_month", MONTH_TOKENS[season_start.month]), I("start_year_offset", 0),
+                         S("end_month", MONTH_TOKENS[season_end.month]), I("end_year_offset", 1 if overlaps else 0)]),
+        I("fixture_rules_index", 0), S("file_type", "international"), comp_ref("competition", tier["_dbid"]),
+        L("child_competitions", [R(None, [comp_ref("competition", ch["_dbid"])]) for ch in tier["children"]]),
+        B("use_regional_divisions_to_organise_teams", True), L("stages"),
+        I("last_day_of_season_stage_index", -1), I("min_clash_days", 3),
+        I("branch", branch), B("comp_inactive", False),
+    ])
+    return "\n".join(_emit(record, 2))
+
+
 def regional_playoff_plan(tier: dict) -> dict:
     """Group-stage + play-off arithmetic for a tier whose children are regional groups."""
     sizes = [int(ch["teams"]) for ch in tier["children"]]
@@ -589,7 +645,8 @@ def regional_playoff_plan(tier: dict) -> dict:
     if len(set(sizes)) > 1:
         raise ValueError(f"{name}: regional groups must be the same size, got {sizes}")
     if direct or int(tier.get("relegation_places", 0)):
-        raise ValueError(f"{name}: a regional tier supports play-off promotion only")
+        raise ValueError(f"{name}: a regional tier with a top_playoff supports play-off promotion only; "
+                         "leave out top_playoff for direct promotion and relegation per division")
     if places % ng or direct % ng:
         raise ValueError(f"{name}: play-off places ({places}) and direct promotion ({direct}) must divide by {ng} groups")
     round_teams = []
@@ -1214,6 +1271,7 @@ def _render_advanced_files(
         league_end: str | None = None,
         bottom_playoff: dict | None = None,
         top_playoff: dict | None = None,
+        fixed_places: bool = False,
     ) -> str:
         if league_end:
             st_ed, st_em_num, _ = _date_attrs(league_end)
@@ -1269,7 +1327,7 @@ def _render_advanced_files(
                 '\t\t\t\t\t<record id="promotion">',
                 f'\t\t\t\t\t\t<integer id="number_places" value="{up}"/>',
                 *([f'\t\t\t\t\t\t<integer id="min_places" value="{up}"/>',
-                   f'\t\t\t\t\t\t<integer id="max_places" value="{up + tp_n}"/>'] if tp_n else []),
+                   f'\t\t\t\t\t\t<integer id="max_places" value="{up + tp_n}"/>'] if tp_n or fixed_places else []),
                 f'\t\t\t\t\t\t{_comp_fk_rec("competition", up_to)}',
                 "\t\t\t\t\t</record>",
             ])
@@ -1290,7 +1348,7 @@ def _render_advanced_files(
                 '\t\t\t\t\t<record id="relegation">',
                 f'\t\t\t\t\t\t<integer id="number_places" value="{down}"/>',
                 *([f'\t\t\t\t\t\t<integer id="min_places" value="{down}"/>',
-                   f'\t\t\t\t\t\t<integer id="max_places" value="{down + bp_n}"/>'] if bp_n else []),
+                   f'\t\t\t\t\t\t<integer id="max_places" value="{down + bp_n}"/>'] if bp_n or fixed_places else []),
                 f'\t\t\t\t\t\t{_comp_fk_rec("competition", down_to)}',
                 "\t\t\t\t\t</record>",
             ])
@@ -1327,7 +1385,8 @@ def _render_advanced_files(
         down = int(tier.get("relegation_places", 0))
         children = tier.get("children") or []
 
-        if children:
+        separate = has_separate_divisions(tier)
+        if children and not separate:
             reg_xml = _render_regional_tier(
                 tier, i, dbid, up_to, lambda c: comp_uids.get(int(c), int(c)),
                 dt.date(base_year, sm, sd), dt.date(base_year + (1 if overlaps_years else 0), em, ed), sy,
@@ -1350,134 +1409,148 @@ def _render_advanced_files(
                 reg_xml = reg_xml[:cut] + "\n" + "\n".join(fr) + reg_xml[cut:]
             acmp_records.append(reg_xml)
         else:
-            bp_cfg = tier.get("bottom_playoff")
-            tp_cfg = tier.get("top_playoff")
-            plof_stage_xml = ""
-            if bp_cfg and down_to is not None:
-                bp_n = int(bp_cfg.get("places", 1))
-                n_po_teams = bp_n * 2
-                d1, m1, y1 = _date_attrs(bp_cfg["date_leg1"])
-                d2, m2, y2 = _date_attrs(bp_cfg["date_leg2"])
-                dt1 = dt.date(base_year + (1 if m1 < sm else 0), m1, d1)
-                dt2 = dt.date(base_year + (1 if m2 < sm else 0), m2, d2)
-                dow1 = DOW_NAMES[dt1.weekday()]
-                dow2 = DOW_NAMES[dt2.weekday()]
-                plof_stage_xml = "\n".join([
-                    "\t\t\t\t<record>",
-                    '\t\t\t\t\t<string id="id" value="plof"/>',
-                    '\t\t\t\t\t<integer id="index" value="1"/>',
-                    '\t\t\t\t\t<record id="stage_name"><large id="stgn" value="1026497183983"/><integer id="DBID" value="239"/></record>',
-                    '\t\t\t\t\t<string id="type" value="cup"/>',
-                    f'\t\t\t\t\t<integer id="number_teams" value="{n_po_teams}"/>',
-                    '\t\t\t\t\t<list id="teams">',
-                    '\t\t\t\t\t\t<record>',
-                    '\t\t\t\t\t\t\t<string id="id" value="get_qualified_teams"/>',
-                    '\t\t\t\t\t\t\t<integer id="stage" value="0"/>',
-                    '\t\t\t\t\t\t\t<record id="next_stage_main_stage_name"><large id="stgn" value="1026497183983"/><integer id="DBID" value="239"/></record>',
-                    f'\t\t\t\t\t\t\t{_comp_fk_rec("joint_competition", down_to)}',
-                    f'\t\t\t\t\t\t\t{_comp_fk_rec("next_stage_competition", dbid)}',
-                    '\t\t\t\t\t\t</record>',
-                    '\t\t\t\t\t\t<record>',
-                    '\t\t\t\t\t\t\t<string id="id" value="get_qualified_teams"/>',
-                    '\t\t\t\t\t\t\t<integer id="stage" value="0"/>',
-                    '\t\t\t\t\t\t\t<record id="next_stage_main_stage_name"><large id="stgn" value="1026497183983"/><integer id="DBID" value="239"/></record>',
-                    f'\t\t\t\t\t\t\t{_comp_fk_rec("joint_competition", down_to)}',
-                    f'\t\t\t\t\t\t\t{_comp_fk_rec("next_stage_competition", dbid)}',
-                    f'\t\t\t\t\t\t\t{_comp_fk_rec("competition", down_to)}',
-                    '\t\t\t\t\t\t</record>',
-                    '\t\t\t\t\t\t<record>',
-                    '\t\t\t\t\t\t\t<string id="id" value="get_inactive_lower_division_playoff_teams"/>',
-                    f'\t\t\t\t\t\t\t{_comp_fk_rec("competition", down_to)}',
-                    f'\t\t\t\t\t\t\t<integer id="number_playoff_teams" value="{bp_n}"/>',
-                    f'\t\t\t\t\t\t\t<integer id="number_promoted_teams" value="{down}"/>',
-                    f'\t\t\t\t\t\t\t<integer id="maximum_number_teams_overall" value="{n_po_teams}"/>',
-                    '\t\t\t\t\t\t</record>',
-                    '\t\t\t\t\t</list>',
-                    '\t\t\t\t\t<list id="rounds">',
-                    '\t\t\t\t\t\t<record>',
-                    '\t\t\t\t\t\t\t<record id="stage_name"><large id="stgn" value="85899345940"/><integer id="DBID" value="20"/></record>',
-                    f'\t\t\t\t\t\t\t<integer id="number_teams" value="{n_po_teams}"/>',
-                    f'\t\t\t\t\t\t\t<integer id="number_extra_teams" value="{n_po_teams}"/>',
-                    f'\t\t\t\t\t\t\t<integer id="number_matches" value="{bp_n}"/>',
-                    '\t\t\t\t\t\t\t<integer id="next_round_for_winner" value="-1"/>',
-                    '\t\t\t\t\t\t\t<integer id="next_round_for_loser" value="-1"/>',
-                    '\t\t\t\t\t\t\t<integer id="number_legs" value="2"/>',
-                    '\t\t\t\t\t\t\t<integer id="number_replays" value="0"/>',
-                    '\t\t\t\t\t\t\t<string id="stadium_rules" value="home"/>',
-                    '\t\t\t\t\t\t\t<boolean id="dont_process_as_champions" value="true"/>',
-                    '\t\t\t\t\t\t\t<record id="draw_date"><boolean id="draw_date_to_stage_setup_day" value="true"/></record>',
-                    '\t\t\t\t\t\t\t<list id="dates">',
-                    f'\t\t\t\t\t\t\t\t<record><record id="date"><string id="day_of_week" value="{dow1}"/><integer id="day_of_month" value="{dt1.day}"/><string id="month" value="{MONTH_TOKENS[dt1.month]}"/><integer id="year" value="{dt1.year}"/></record><integer id="time" value="{kickoff}"/></record>',
-                    f'\t\t\t\t\t\t\t\t<record><record id="date"><string id="day_of_week" value="{dow2}"/><integer id="day_of_month" value="{dt2.day}"/><string id="month" value="{MONTH_TOKENS[dt2.month]}"/><integer id="year" value="{dt2.year}"/></record><integer id="time" value="{kickoff}"/><string id="match_rules" value="extra_time, pen"/></record>',
-                    '\t\t\t\t\t\t\t</list>',
-                    '\t\t\t\t\t\t</record>',
-                    '\t\t\t\t\t</list>',
-                    '\t\t\t\t\t<record id="shared_round_data">',
-                    f'\t\t\t\t\t\t<string id="subs_rules" value="{LEAGUE_STAGE_SUBS}"/>',
-                    '\t\t\t\t\t\t<string id="priority" value="league_low"/>',
-                    '\t\t\t\t\t\t<string id="stadium_rules" value="home"/>',
-                    '\t\t\t\t\t</record>',
-                    '\t\t\t\t\t<list id="requirements">',
-                    '\t\t\t\t\t\t<record><boolean id="process_early_finish" value="false"/><integer id="stage" value="0"/></record>',
-                    f'\t\t\t\t\t\t<record><boolean id="process_early_finish" value="false"/>{_comp_fk_rec("competition", down_to)}<integer id="stage" value="0"/></record>',
-                    '\t\t\t\t\t</list>',
-                    '\t\t\t\t\t<list id="fate_actions">',
-                    f'\t\t\t\t\t\t<record><string id="type" value="set_league_fate"/><integer id="team" value="0"/><string id="new_fate" value="none"/><boolean id="search_child_comps" value="false"/><integer id="stage" value="0"/><record id="stage_name"><large id="stgn" value="85899345940"/><integer id="DBID" value="20"/></record>{_comp_fk_rec("competition", dbid)}</record>',
-                    f'\t\t\t\t\t\t<record><string id="type" value="set_league_fate"/><integer id="team" value="1"/><string id="new_fate" value="relegated"/><boolean id="search_child_comps" value="false"/><integer id="stage" value="0"/><record id="stage_name"><large id="stgn" value="85899345940"/><integer id="DBID" value="20"/></record>{_comp_fk_rec("competition", dbid)}</record>',
-                    f'\t\t\t\t\t\t<record><string id="type" value="set_league_fate"/><integer id="team" value="0"/><string id="new_fate" value="promoted"/><boolean id="search_child_comps" value="false"/><integer id="stage" value="0"/><record id="stage_name"><large id="stgn" value="85899345940"/><integer id="DBID" value="20"/></record>{_comp_fk_rec("competition", down_to)}</record>',
-                    f'\t\t\t\t\t\t<record><string id="type" value="set_league_fate"/><integer id="team" value="1"/><string id="new_fate" value="none"/><boolean id="search_child_comps" value="false"/><integer id="stage" value="0"/><record id="stage_name"><large id="stgn" value="85899345940"/><integer id="DBID" value="20"/></record>{_comp_fk_rec("competition", down_to)}</record>',
-                    '\t\t\t\t\t</list>',
-                    f'\t\t\t\t\t{_comp_fk_rec("joint_competition", down_to)}',
-                    "\t\t\t\t</record>",
-                ])
-            d_lines = [
-                "\t\t<record>",
-                '\t\t\t<integer id="version" value="999"/>',
-                '\t\t\t<string id="type" value="division"/>',
-                f'\t\t\t<integer id="level" value="{i}"/>',
-                f'\t\t\t<integer id="year" value="{base_year}"/>',
-                '\t\t\t<integer id="year_interval" value="1"/>',
-                f'\t\t\t<integer id="base_year" value="{base_year}"/>',
-                f'\t\t\t<integer id="start_year" value="{sy}"/>',
-                '\t\t\t<integer id="discipline_index" value="0"/>',
-                date_range_xml,
-                f'\t\t\t<integer id="fixture_rules_index" value="0"/>',
-                '\t\t\t<string id="file_type" value="comp"/>',
-                f'\t\t\t{_comp_fk_rec("competition", dbid)}',
-                '\t\t\t<list id="stages">',
-                _acmp_league_stage(dbid, int(tier["teams"]), rounds, day_tok, kickoff, up, up_to, down, down_to,
-                                   tv_xml=_tv_dates_xml(tier.get("tv_dates") or [], day_tok),
-                                   prize_xml=_stage_prize_xml(tier.get("prize_money") or [], int(tier.get("currency", 7))),
-                                   league_end=tier.get("league_end"),
-                                   bottom_playoff=bp_cfg, top_playoff=tp_cfg),
-                *([plof_stage_xml] if plof_stage_xml else []),
-                "\t\t\t</list>",
-                *(['\t\t\t<boolean id="should_fixture_still_be_televised" value="true"/>'] if tier.get("tv_dates") else []),
-                *([
-                    '\t\t\t<list id="initial_tv_money">',
-                    f'\t\t\t\t<record><string id="type" value="each_team"/><integer id="cash" value="{int(tier["initial_tv_money"])}"/>'
-                    f'<unsigned id="currency" value="{int(tier.get("currency", 7))}"/></record>',
+            for league in regional_divisions(tier) if separate else [tier]:
+                if separate:
+                    dbid = int(league["_dbid"])
+                    day_tok = str(league.get("match_day", "sat")).lower()
+                    kickoff = int(league.get("kickoff", 1500))
+                    rounds = int(league.get("rounds", 2))
+                    up = int(league.get("promotion_places", 0))
+                    down = int(league.get("relegation_places", 0))
+                bp_cfg = league.get("bottom_playoff")
+                tp_cfg = league.get("top_playoff")
+                plof_stage_xml = ""
+                if bp_cfg and down_to is not None:
+                    bp_n = int(bp_cfg.get("places", 1))
+                    n_po_teams = bp_n * 2
+                    d1, m1, y1 = _date_attrs(bp_cfg["date_leg1"])
+                    d2, m2, y2 = _date_attrs(bp_cfg["date_leg2"])
+                    dt1 = dt.date(base_year + (1 if m1 < sm else 0), m1, d1)
+                    dt2 = dt.date(base_year + (1 if m2 < sm else 0), m2, d2)
+                    dow1 = DOW_NAMES[dt1.weekday()]
+                    dow2 = DOW_NAMES[dt2.weekday()]
+                    plof_stage_xml = "\n".join([
+                        "\t\t\t\t<record>",
+                        '\t\t\t\t\t<string id="id" value="plof"/>',
+                        '\t\t\t\t\t<integer id="index" value="1"/>',
+                        '\t\t\t\t\t<record id="stage_name"><large id="stgn" value="1026497183983"/><integer id="DBID" value="239"/></record>',
+                        '\t\t\t\t\t<string id="type" value="cup"/>',
+                        f'\t\t\t\t\t<integer id="number_teams" value="{n_po_teams}"/>',
+                        '\t\t\t\t\t<list id="teams">',
+                        '\t\t\t\t\t\t<record>',
+                        '\t\t\t\t\t\t\t<string id="id" value="get_qualified_teams"/>',
+                        '\t\t\t\t\t\t\t<integer id="stage" value="0"/>',
+                        '\t\t\t\t\t\t\t<record id="next_stage_main_stage_name"><large id="stgn" value="1026497183983"/><integer id="DBID" value="239"/></record>',
+                        f'\t\t\t\t\t\t\t{_comp_fk_rec("joint_competition", down_to)}',
+                        f'\t\t\t\t\t\t\t{_comp_fk_rec("next_stage_competition", dbid)}',
+                        '\t\t\t\t\t\t</record>',
+                        '\t\t\t\t\t\t<record>',
+                        '\t\t\t\t\t\t\t<string id="id" value="get_qualified_teams"/>',
+                        '\t\t\t\t\t\t\t<integer id="stage" value="0"/>',
+                        '\t\t\t\t\t\t\t<record id="next_stage_main_stage_name"><large id="stgn" value="1026497183983"/><integer id="DBID" value="239"/></record>',
+                        f'\t\t\t\t\t\t\t{_comp_fk_rec("joint_competition", down_to)}',
+                        f'\t\t\t\t\t\t\t{_comp_fk_rec("next_stage_competition", dbid)}',
+                        f'\t\t\t\t\t\t\t{_comp_fk_rec("competition", down_to)}',
+                        '\t\t\t\t\t\t</record>',
+                        '\t\t\t\t\t\t<record>',
+                        '\t\t\t\t\t\t\t<string id="id" value="get_inactive_lower_division_playoff_teams"/>',
+                        f'\t\t\t\t\t\t\t{_comp_fk_rec("competition", down_to)}',
+                        f'\t\t\t\t\t\t\t<integer id="number_playoff_teams" value="{bp_n}"/>',
+                        f'\t\t\t\t\t\t\t<integer id="number_promoted_teams" value="{down}"/>',
+                        f'\t\t\t\t\t\t\t<integer id="maximum_number_teams_overall" value="{n_po_teams}"/>',
+                        '\t\t\t\t\t\t</record>',
+                        '\t\t\t\t\t</list>',
+                        '\t\t\t\t\t<list id="rounds">',
+                        '\t\t\t\t\t\t<record>',
+                        '\t\t\t\t\t\t\t<record id="stage_name"><large id="stgn" value="85899345940"/><integer id="DBID" value="20"/></record>',
+                        f'\t\t\t\t\t\t\t<integer id="number_teams" value="{n_po_teams}"/>',
+                        f'\t\t\t\t\t\t\t<integer id="number_extra_teams" value="{n_po_teams}"/>',
+                        f'\t\t\t\t\t\t\t<integer id="number_matches" value="{bp_n}"/>',
+                        '\t\t\t\t\t\t\t<integer id="next_round_for_winner" value="-1"/>',
+                        '\t\t\t\t\t\t\t<integer id="next_round_for_loser" value="-1"/>',
+                        '\t\t\t\t\t\t\t<integer id="number_legs" value="2"/>',
+                        '\t\t\t\t\t\t\t<integer id="number_replays" value="0"/>',
+                        '\t\t\t\t\t\t\t<string id="stadium_rules" value="home"/>',
+                        '\t\t\t\t\t\t\t<boolean id="dont_process_as_champions" value="true"/>',
+                        '\t\t\t\t\t\t\t<record id="draw_date"><boolean id="draw_date_to_stage_setup_day" value="true"/></record>',
+                        '\t\t\t\t\t\t\t<list id="dates">',
+                        f'\t\t\t\t\t\t\t\t<record><record id="date"><string id="day_of_week" value="{dow1}"/><integer id="day_of_month" value="{dt1.day}"/><string id="month" value="{MONTH_TOKENS[dt1.month]}"/><integer id="year" value="{dt1.year}"/></record><integer id="time" value="{kickoff}"/></record>',
+                        f'\t\t\t\t\t\t\t\t<record><record id="date"><string id="day_of_week" value="{dow2}"/><integer id="day_of_month" value="{dt2.day}"/><string id="month" value="{MONTH_TOKENS[dt2.month]}"/><integer id="year" value="{dt2.year}"/></record><integer id="time" value="{kickoff}"/><string id="match_rules" value="extra_time, pen"/></record>',
+                        '\t\t\t\t\t\t\t</list>',
+                        '\t\t\t\t\t\t</record>',
+                        '\t\t\t\t\t</list>',
+                        '\t\t\t\t\t<record id="shared_round_data">',
+                        f'\t\t\t\t\t\t<string id="subs_rules" value="{LEAGUE_STAGE_SUBS}"/>',
+                        '\t\t\t\t\t\t<string id="priority" value="league_low"/>',
+                        '\t\t\t\t\t\t<string id="stadium_rules" value="home"/>',
+                        '\t\t\t\t\t</record>',
+                        '\t\t\t\t\t<list id="requirements">',
+                        '\t\t\t\t\t\t<record><boolean id="process_early_finish" value="false"/><integer id="stage" value="0"/></record>',
+                        f'\t\t\t\t\t\t<record><boolean id="process_early_finish" value="false"/>{_comp_fk_rec("competition", down_to)}<integer id="stage" value="0"/></record>',
+                        '\t\t\t\t\t</list>',
+                        '\t\t\t\t\t<list id="fate_actions">',
+                        f'\t\t\t\t\t\t<record><string id="type" value="set_league_fate"/><integer id="team" value="0"/><string id="new_fate" value="none"/><boolean id="search_child_comps" value="false"/><integer id="stage" value="0"/><record id="stage_name"><large id="stgn" value="85899345940"/><integer id="DBID" value="20"/></record>{_comp_fk_rec("competition", dbid)}</record>',
+                        f'\t\t\t\t\t\t<record><string id="type" value="set_league_fate"/><integer id="team" value="1"/><string id="new_fate" value="relegated"/><boolean id="search_child_comps" value="false"/><integer id="stage" value="0"/><record id="stage_name"><large id="stgn" value="85899345940"/><integer id="DBID" value="20"/></record>{_comp_fk_rec("competition", dbid)}</record>',
+                        f'\t\t\t\t\t\t<record><string id="type" value="set_league_fate"/><integer id="team" value="0"/><string id="new_fate" value="promoted"/><boolean id="search_child_comps" value="false"/><integer id="stage" value="0"/><record id="stage_name"><large id="stgn" value="85899345940"/><integer id="DBID" value="20"/></record>{_comp_fk_rec("competition", down_to)}</record>',
+                        f'\t\t\t\t\t\t<record><string id="type" value="set_league_fate"/><integer id="team" value="1"/><string id="new_fate" value="none"/><boolean id="search_child_comps" value="false"/><integer id="stage" value="0"/><record id="stage_name"><large id="stgn" value="85899345940"/><integer id="DBID" value="20"/></record>{_comp_fk_rec("competition", down_to)}</record>',
+                        '\t\t\t\t\t</list>',
+                        f'\t\t\t\t\t{_comp_fk_rec("joint_competition", down_to)}',
+                        "\t\t\t\t</record>",
+                    ])
+                d_lines = [
+                    "\t\t<record>",
+                    '\t\t\t<integer id="version" value="999"/>',
+                    '\t\t\t<string id="type" value="division"/>',
+                    f'\t\t\t<integer id="level" value="{i}"/>',
+                    f'\t\t\t<integer id="year" value="{base_year}"/>',
+                    '\t\t\t<integer id="year_interval" value="1"/>',
+                    f'\t\t\t<integer id="base_year" value="{base_year}"/>',
+                    f'\t\t\t<integer id="start_year" value="{sy}"/>',
+                    '\t\t\t<integer id="discipline_index" value="0"/>',
+                    date_range_xml,
+                    f'\t\t\t<integer id="fixture_rules_index" value="0"/>',
+                    '\t\t\t<string id="file_type" value="comp"/>',
+                    f'\t\t\t{_comp_fk_rec("competition", dbid)}',
+                    '\t\t\t<list id="stages">',
+                    _acmp_league_stage(dbid, int(league["teams"]), rounds, day_tok, kickoff, up, up_to, down, down_to,
+                                       tv_xml=_tv_dates_xml(league.get("tv_dates") or [], day_tok),
+                                       prize_xml=_stage_prize_xml(league.get("prize_money") or [], int(league.get("currency", 7))),
+                                       league_end=league.get("league_end"),
+                                       bottom_playoff=bp_cfg, top_playoff=tp_cfg, fixed_places=separate,
+                                       team_range=(int(league["min_teams"]), int(league["max_teams"])) if separate else None),
+                    *([plof_stage_xml] if plof_stage_xml else []),
                     "\t\t\t</list>",
-                ] if tier.get("initial_tv_money") else []),
-                # Cash per televised match. A number = one flat rate (England Premier League shape); a list
-                # of {cash, min_rep, max_rep} = reputation bands (Germany shape; the band is picked by the
-                # two clubs' combined reputation, so rising clubs move into better-paid bands).
-                *([
-                    '\t\t\t<list id="match_tv_money">',
-                    *[f'\t\t\t\t<record><integer id="cash" value="{int(b["cash"])}"/>'
-                      f'<unsigned id="currency" value="{int(tier.get("currency", 7))}"/>'
-                      + (f'<integer id="minimum_reputation" value="{int(b["min_rep"])}"/>' if b.get("min_rep") is not None else "")
-                      + (f'<integer id="maximum_reputation" value="{int(b["max_rep"])}"/>' if b.get("max_rep") is not None else "")
-                      + '</record>'
-                      for b in (tier["match_tv_money"] if isinstance(tier["match_tv_money"], list)
-                                else [{"cash": tier["match_tv_money"]}])],
-                    "\t\t\t</list>",
-                ] if tier.get("match_tv_money") else []),
-                f'\t\t\t<integer id="branch" value="{branch}"/>',
-                '\t\t\t<boolean id="comp_inactive" value="false"/>',
-                "\t\t</record>",
-            ]
-            acmp_records.append("\n".join(d_lines))
+                    *(['\t\t\t<boolean id="should_fixture_still_be_televised" value="true"/>'] if league.get("tv_dates") else []),
+                    *([
+                        '\t\t\t<list id="initial_tv_money">',
+                        f'\t\t\t\t<record><string id="type" value="each_team"/><integer id="cash" value="{int(league["initial_tv_money"])}"/>'
+                        f'<unsigned id="currency" value="{int(league.get("currency", 7))}"/></record>',
+                        "\t\t\t</list>",
+                    ] if league.get("initial_tv_money") else []),
+                    # Cash per televised match. A number = one flat rate (England Premier League shape); a list
+                    # of {cash, min_rep, max_rep} = reputation bands (Germany shape; the band is picked by the
+                    # two clubs' combined reputation, so rising clubs move into better-paid bands).
+                    *([
+                        '\t\t\t<list id="match_tv_money">',
+                        *[f'\t\t\t\t<record><integer id="cash" value="{int(b["cash"])}"/>'
+                          f'<unsigned id="currency" value="{int(league.get("currency", 7))}"/>'
+                          + (f'<integer id="minimum_reputation" value="{int(b["min_rep"])}"/>' if b.get("min_rep") is not None else "")
+                          + (f'<integer id="maximum_reputation" value="{int(b["max_rep"])}"/>' if b.get("max_rep") is not None else "")
+                          + '</record>'
+                          for b in (league["match_tv_money"] if isinstance(league["match_tv_money"], list)
+                                    else [{"cash": league["match_tv_money"]}])],
+                        "\t\t\t</list>",
+                    ] if league.get("match_tv_money") else []),
+                    f'\t\t\t<integer id="branch" value="{branch}"/>',
+                    '\t\t\t<boolean id="comp_inactive" value="false"/>',
+                    "\t\t</record>",
+                ]
+                acmp_records.append("\n".join(d_lines))
+            if separate:
+                acmp_records.append(_render_regional_parent(
+                    tier, i, lambda tag, c: _R(tag, [_node("large", id="competition", value=comp_uids.get(int(c), int(c))),
+                                                     _I("DBID", c)]),
+                    dt.date(base_year, sm, sd), dt.date(base_year + (1 if overlaps_years else 0), em, ed), sy, branch))
 
     # 2b. Youth leagues (custom reserve leagues): the stage takes the parent division's teams of
     # one reserve type each season, so a club's side follows it up and down. Team count is a range
@@ -1659,6 +1732,8 @@ def _render_womens_files(
             "\t\t\t\t<record>",
             f'\t\t\t\t\t<large id="competition" value="{tier["_dbid"]}"/>',
             '\t\t\t\t\t<list id="verf"><string value="27.0.0"/></list>',
+            *([f'\t\t\t\t\t<integer id="number_child_competitions" value="{len(tier["children"])}"/>']
+              if has_separate_divisions(tier) else []),
             "\t\t\t\t</record>",
         ])
         for tier in tiers
@@ -2221,6 +2296,8 @@ def compile_bundle(
             f'\t\t\t\t\t<large id="competition" value="{tier["_dbid"]}"/>',
             '\t\t\t\t\t<list id="verf"><string value="27.0.0"/></list>',
         ]
+        if advanced_mode and has_separate_divisions(tier):
+            row.append(f'\t\t\t\t\t<integer id="number_child_competitions" value="{len(tier["children"])}"/>')
         row.append("\t\t\t\t</record>")
         div_levels.append("\n".join(row))
 
