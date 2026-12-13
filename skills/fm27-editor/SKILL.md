@@ -23,6 +23,26 @@ All generated caches (`db_index.sqlite`, `schema_cache.json`, `db_schema.json`, 
 For what the user wants to achieve (rename, new league, moving clubs, reviving a nation, bulk
 changes), read [recipes.md](recipes.md) first.
 
+## Which Database Version
+
+Call `db_version` before the first database task of a session. When `ask_user` is true, propose the
+listed versions to the user as a selectable choice (the question tool if the client has one,
+otherwise a numbered list), newest first and marked as recommended, then call
+`db_version(use=<version>)`. Never pick for the user. The choice lasts for the session. Only the
+installed base database is read; editor data files (`.fmf`) and save games are not.
+
+## Reading the Base Database
+
+    db_lookup("club", "<name>")             city, stadium, team reputation (0-10000), division
+    db_lookup("stadium", "<name>")          city, capacity, seating, expansion and used capacity
+    db_lookup("comp", "<name>")             level (1 = top tier, empty for cups), reputation (0-10000)
+    club_squad(club_dbid)                   players in the club's teams, with names and birth dates
+    people_find(name="<words>")             people by name, optionally with nation_dbid
+
+Empty values mean the tool could not read them safely; do not guess them. The first `club_squad` or
+`people_find` call builds a local people cache and takes about a minute. These reputation numbers are
+the raw database values; check the column's range with `schema_find` before writing one back.
+
 ## Autonomous Authoring Loop (Declarative Pyramids)
 
     env_status                                      check paths and environment
@@ -56,8 +76,8 @@ Changes to many people (for example a new nationality by birthplace):
                 set_attrs={"nationality": <dbid>}, out_path="people.json")
     db_build_fmf(out_path, spec_path="people.json")
 
-`people_find` is a heuristic scan and returns ids, not names. Tell the user the match count and
-that people can be missing. Person rows can only be updated, not created.
+`people_find` relies on a partly known record layout. Tell the user the match count and that
+people can be missing. Person rows can only be updated, not created.
 
 Do not start tests or checks on your own; the user decides when to load the file in the game.
 

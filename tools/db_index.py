@@ -74,6 +74,13 @@ _CONTINENT_LANG_NAMES = (
 _DEFAULT_CONTINENT_DBIDS = (1, 2, 3, 4, 5, 6, 7)
 
 
+_NO_LEVEL = 100  # competition tier of cups and other competitions outside a league pyramid
+_MAX_CAPACITY = 200_000
+_CAPACITY_KEYS = ("capacity", "seating_capacity", "expansion_capacity", "used_capacity")
+_CAPACITY_OFFSET = 175  # bytes before the dbid/rdui pair in server_db table_21
+_INDEX_VERSION = 2
+
+
 def _read_toc(raw: bytes) -> dict[str, tuple[int, int, int]]:
     toc = extract(raw[raw.rfind(ZSTD_MAGIC) :])
     entries: dict[str, tuple[int, int, int]] = {}
@@ -250,6 +257,8 @@ def _parse_comps(b25: bytes, c25: bytes, nations: list[dict]) -> list[dict]:
         if c_dbid != dbid:
             raise ValueError(f"comp idx={idx} dbid mismatch: lang={dbid} client={c_dbid}")
         nat = nations[nat_idx] if 0 <= nat_idx < len(nations) else None
+        (tier,) = struct.unpack_from("<H", c25, rec_off + 16)
+        (reputation,) = struct.unpack_from("<H", c25, rec_off + 75)
         out.append(
             {
                 "dbid": dbid,
@@ -257,6 +266,8 @@ def _parse_comps(b25: bytes, c25: bytes, nations: list[dict]) -> list[dict]:
                 "name": name,
                 "short_name": short,
                 "nation_dbid": nat["dbid"] if nat else None,
+                "level": tier + 1 if tier < _NO_LEVEL else None,
+                "reputation": reputation or None,
             }
         )
     return out
@@ -275,6 +286,44 @@ def _parse_local_regions(b47: bytes) -> list[dict]:
         o += 2
         out.append({"dbid": dbid, "rdui": dbid, "name": name, "short_name": short or name})
     return out
+
+
+def _add_stadium_capacities(s21: bytes, stadiums: list[dict]) -> None:
+    """Capacities from server table_21, whose records are in the same order as the stadiums."""
+    position = 0
+    for stadium in stadiums:
+        pair = s21.find(struct.pack("<II", stadium["dbid"], stadium["rdui"]), position)
+        if pair < 0:
+            continue
+        position = pair
+        if pair < _CAPACITY_OFFSET:
+            continue
+        values = struct.unpack_from("<4i", s21, pair - _CAPACITY_OFFSET)
+        if all(0 <= value <= _MAX_CAPACITY for value in values):
+            stadium.update(zip(_CAPACITY_KEYS, values))
+
+
+def _add_club_cities(c3: bytes, clubs: list[dict], nations: list[dict], cities: list[dict]) -> None:
+    """City of each club from client table_3, whose records are in the same order as the clubs.
+
+    A record ends with [index][dbid][rdui]; the next one starts with a flag byte, four
+    nation indexes and the city index.
+    """
+    nation_index = {nation["dbid"]: number for number, nation in enumerate(nations)}
+    position = 8
+    start: int | None = 13
+    for number, club in enumerate(clubs):
+        end = c3.find(struct.pack("<II", number, club["dbid"]), position, position + 60_000)
+        if end < 0:
+            start = None
+            continue
+        if start is not None:
+            own_nations = struct.unpack_from("<4i", c3, start + 1)
+            (city_index,) = struct.unpack_from("<i", c3, start + 17)
+            if (c3[start] == 0 and nation_index.get(club["nation_dbid"], -1) in own_nations
+                    and 0 <= city_index < len(cities)):
+                club["city_dbid"] = cities[city_index]["dbid"]
+        start = position = end + 12
 
 
 def _parse_nation_continents(b5: bytes, c10: bytes, nations: list[dict]) -> dict[int, int]:
@@ -309,82 +358,69 @@ def _parse_nation_continents(b5: bytes, c10: bytes, nations: list[dict]) -> dict
     return out
 
 
-def _parse_extinct_national_teams(s24: bytes, nation_dbids: set[int]) -> dict[int, int]:
-    """Map nation DBID -> extinct_national_team flag from server table_24 national-team rows (0x0B)."""
-    (total_recs,) = struct.unpack_from("<I", s24, 8)
-    off = 13
-    out: dict[int, int] = {}
-    for _ in range(total_recs):
-        if off >= len(s24):
-            break
-        tag = s24[off]
-        if tag == 0x0A:
-            (n_players,) = struct.unpack_from("<H", s24, off + 34)
-            p = off + 36 + n_players * 4
-            p = _skip_str1(s24, p + 28)
-            p = _skip_str1(s24, p)
-            off = p + 12
-        elif tag == 0x0B:
-            b55 = s24[off + 55]
-            (n_players,) = struct.unpack_from("<H", s24, off + 88)
-            p = off + 90 + n_players * 4
-            p = _skip_str1(s24, p + 28)
-            p = _skip_str1(s24, p)
-            _tidx, dbid, _rdui = struct.unpack_from("<III", s24, p)
-            if dbid in nation_dbids:
-                out[int(dbid)] = 1 if b55 != 0 else 0
-            off = p + 12
-        else:
-            break
-    return out
-
-
 def _skip_str1(buf: bytes, off: int) -> int:
     (n,) = struct.unpack_from("<I", buf, off)
     return off + 4 + n + 1
 
 
-def _parse_team_divisions(
-    s24: bytes, clubs: list[dict], comps: list[dict]
-) -> dict[int, tuple[int | None, int | None]]:
-    """Parse server_db.dat table_24 (teams) to map club_dbid -> (division_dbid, last_division_dbid)."""
+def _team_rows(s24: bytes):
+    """Walk server table_24, yielding (tag, row, player person indexes, club index, id triple offset)."""
     (total_recs,) = struct.unpack_from("<I", s24, 8)
     off = 13
-    n_clubs = len(clubs)
-    n_comps = len(comps)
-    out: dict[int, tuple[int | None, int | None]] = {}
     for _ in range(total_recs):
-        if off >= len(s24):
+        if off >= len(s24) or s24[off] not in (0x0A, 0x0B):
             break
-        tag = s24[off]
-        if tag == 0x0A:
-            div_idx, last_div_idx = struct.unpack_from("<ii", s24, off + 5)
-            (n_players,) = struct.unpack_from("<H", s24, off + 34)
-            p = off + 36 + n_players * 4
-            (cidx,) = struct.unpack_from("<i", s24, p + 24)
-            p = _skip_str1(s24, p + 28)
-            p = _skip_str1(s24, p)
-            _tidx, dbid, _rdui = struct.unpack_from("<III", s24, p)
-            if 0 <= cidx < n_clubs and dbid == clubs[cidx]["dbid"]:
-                div_dbid = comps[div_idx]["dbid"] if 0 <= div_idx < n_comps else None
-                last_dbid = comps[last_div_idx]["dbid"] if 0 <= last_div_idx < n_comps else None
-                out[dbid] = (div_dbid, last_dbid)
-            off = p + 12
-        elif tag == 0x0B:
-            (n_players,) = struct.unpack_from("<H", s24, off + 88)
-            p = off + 90 + n_players * 4
-            p = _skip_str1(s24, p + 28)
-            p = _skip_str1(s24, p)
-            off = p + 12
-        else:
-            break
+        count_off = off + (34 if s24[off] == 0x0A else 88)
+        (n_players,) = struct.unpack_from("<H", s24, count_off)
+        players = struct.unpack_from(f"<{n_players}I", s24, count_off + 2)
+        p = count_off + 2 + n_players * 4
+        (club_index,) = struct.unpack_from("<i", s24, p + 24)
+        ids = _skip_str1(s24, _skip_str1(s24, p + 28))
+        yield s24[off], off, players, club_index, ids
+        off = ids + 12
+
+
+def _parse_extinct_national_teams(s24: bytes, nation_dbids: set[int]) -> dict[int, int]:
+    """Map nation DBID -> extinct_national_team flag from server table_24 national-team rows (0x0B)."""
+    out: dict[int, int] = {}
+    for tag, off, _players, _club, ids in _team_rows(s24):
+        if tag == 0x0B:
+            _tidx, dbid, _rdui = struct.unpack_from("<III", s24, ids)
+            if dbid in nation_dbids:
+                out[int(dbid)] = 1 if s24[off + 55] != 0 else 0
     return out
 
 
+def _parse_club_teams(
+    s24: bytes, clubs: list[dict], comps: list[dict], stadiums: list[dict]
+) -> list[tuple[int, int, int]]:
+    """Add division, reputation and stadium of each club's own team to `clubs` (table_24).
+
+    Returns the squads of every team of a club as (club_dbid, team_dbid, person_index).
+    """
+    squads: list[tuple[int, int, int]] = []
+    for tag, off, players, club_index, ids in _team_rows(s24):
+        if tag != 0x0A or not 0 <= club_index < len(clubs):
+            continue
+        club = clubs[club_index]
+        _tidx, team_dbid, _rdui = struct.unpack_from("<III", s24, ids)
+        squads.extend((club["dbid"], team_dbid, person) for person in players)
+        if team_dbid != club["dbid"]:
+            continue
+        for key, index in zip(("division_dbid", "last_division_dbid"), struct.unpack_from("<ii", s24, off + 5)):
+            club[key] = comps[index]["dbid"] if 0 <= index < len(comps) else None
+        (reputation,) = struct.unpack_from("<H", s24, off + 3)
+        club["reputation"] = reputation
+        (stadium_index,) = struct.unpack_from("<i", s24, off + 17)
+        if 0 <= stadium_index < len(stadiums):
+            club["stadium_dbid"] = stadiums[stadium_index]["dbid"]
+    return squads
+
+
 def _source_identity(base: Path) -> str:
-    files = {}
+    files = {"index": _INDEX_VERSION}
     for name in ("lang_db.dat", "client_db.dat", "server_db.dat"):
-        path = base / name
+        path = _paths.lang_db_path(base) if name == "lang_db.dat" else base / name
         try:
             stat = path.stat()
         except FileNotFoundError:
@@ -415,7 +451,7 @@ def build(force: bool = False, db_dir: Path | None = None, out_path: Path | None
                 return dest
         finally:
             conn.close()
-    lang_raw = (base / "lang_db.dat").read_bytes()
+    lang_raw = _paths.lang_db_path(base).read_bytes()
     client_raw = (base / "client_db.dat").read_bytes()
     lang_base = lang_raw.find(ZSTD_MAGIC)
     client_base = client_raw.find(ZSTD_MAGIC)
@@ -442,6 +478,9 @@ def build(force: bool = False, db_dir: Path | None = None, out_path: Path | None
     local_regions = _parse_local_regions(_read_member(lang_raw, lang_base, lang_toc, "8_47"))
 
     nation_continents: dict[int, int] | None = None
+    if "table_3" in client_toc:
+        _add_club_cities(_read_member(client_raw, client_base, client_toc, "table_3"), clubs, nations, cities)
+
     if "8_5" in lang_toc and "table_10" in client_toc:
         b5 = _read_member(lang_raw, lang_base, lang_toc, "8_5")
         c10 = _read_member(client_raw, client_base, client_toc, "table_10")
@@ -450,21 +489,22 @@ def build(force: bool = False, db_dir: Path | None = None, out_path: Path | None
     nation_dbid_set = {n["dbid"] for n in nations}
     extinct_national: dict[int, int] | None = None
 
+    squads: list[tuple[int, int, int]] = []
     server_path = base / "server_db.dat"
     if server_path.is_file():
         server_raw = server_path.read_bytes()
         server_base = server_raw.find(ZSTD_MAGIC)
         server_toc = _read_toc(server_raw)
+        if "table_21" in server_toc:
+            _add_stadium_capacities(_read_member(server_raw, server_base, server_toc, "table_21"), stadiums)
         if "table_24" in server_toc:
             s24 = _read_member(server_raw, server_base, server_toc, "table_24")
-            club_divs = _parse_team_divisions(s24, clubs, comps)
-            for cl in clubs:
-                div_pair = club_divs.get(cl["dbid"])
-                if div_pair is not None:
-                    cl["division_dbid"], cl["last_division_dbid"] = div_pair
+            squads = _parse_club_teams(s24, clubs, comps, stadiums)
             extinct_national = _parse_extinct_national_teams(s24, nation_dbid_set)
 
     nat_name = {n["dbid"]: n["name"] for n in nations}
+    city_name = {c["dbid"]: c["name"] for c in cities}
+    stadium_name = {s["dbid"]: s["name"] for s in stadiums}
 
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_suffix(".sqlite.tmp")
@@ -494,7 +534,21 @@ def build(force: bool = False, db_dir: Path | None = None, out_path: Path | None
                 last_division_dbid INTEGER,
                 continent_dbid INTEGER,
                 extinct_national_team INTEGER,
+                city_name TEXT,
+                stadium_dbid INTEGER,
+                stadium_name TEXT,
+                reputation INTEGER,
+                level INTEGER,
+                capacity INTEGER,
+                seating_capacity INTEGER,
+                expansion_capacity INTEGER,
+                used_capacity INTEGER,
                 PRIMARY KEY (entity_type, dbid)
+            );
+            CREATE TABLE squads (
+                club_dbid INTEGER NOT NULL,
+                team_dbid INTEGER NOT NULL,
+                person_index INTEGER NOT NULL
             );
             CREATE TABLE table_bounds (
                 entity_type TEXT PRIMARY KEY,
@@ -553,6 +607,12 @@ def build(force: bool = False, db_dir: Path | None = None, out_path: Path | None
                         r.get("last_division_dbid"),
                         cont_dbid,
                         extinct_nt,
+                        city_name.get(r.get("city_dbid")),
+                        r.get("stadium_dbid"),
+                        stadium_name.get(r.get("stadium_dbid")),
+                        r.get("reputation"),
+                        r.get("level"),
+                        *(r.get(key) for key in _CAPACITY_KEYS),
                     )
                 )
                 if dbid > max_dbid:
@@ -560,7 +620,7 @@ def build(force: bool = False, db_dir: Path | None = None, out_path: Path | None
                 if 2000000000 <= dbid < 2147483647 and dbid > max_2000:
                     max_2000 = dbid
             conn.executemany(
-                "INSERT OR IGNORE INTO entities VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                f"INSERT OR IGNORE INTO entities VALUES ({','.join('?' * 27)})",
                 db_rows,
             )
             conn.execute(
@@ -568,8 +628,10 @@ def build(force: bool = False, db_dir: Path | None = None, out_path: Path | None
                 (etype, ttype, len(rows), max_dbid, max_2000, max_2000 + 1),
             )
 
+        conn.executemany("INSERT INTO squads VALUES (?,?,?)", squads)
         conn.executescript(
             """
+            CREATE INDEX idx_squads_club ON squads(club_dbid);
             CREATE INDEX idx_entities_name ON entities(entity_type, lower(name));
             CREATE INDEX idx_entities_short ON entities(entity_type, lower(short_name));
             CREATE INDEX idx_entities_nation ON entities(entity_type, nation_dbid);
@@ -676,6 +738,17 @@ def get_by_dbid(entity_type: str, dbid: int, index_path: Path | None = None) -> 
             (entity_type, dbid),
         ).fetchone()
         return dict(row) if row else None
+    finally:
+        conn.close()
+
+
+def squad_rows(club_dbid: int, index_path: Path | None = None) -> list[tuple[int, int]]:
+    """(team_dbid, person_index) of every player listed in a team of the club."""
+    conn = _connect(index_path)
+    try:
+        rows = conn.execute(
+            "SELECT team_dbid, person_index FROM squads WHERE club_dbid = ?", (int(club_dbid),)).fetchall()
+        return [(r[0], r[1]) for r in rows]
     finally:
         conn.close()
 

@@ -518,12 +518,50 @@ def scenario_build(nation_uid: int, gender: str = "male", run_seasons: int = 1,
 # --- base DB and compilation -------------------------------------------
 
 @register_tool(
+    "db_version",
+    "List the installed FM27 database versions and select the one all database tools "
+    "read in this session. Call it without arguments before the first database task. "
+    "When ask_user is true, offer the listed versions to the user as a choice "
+    "(newest first, marked as recommended), then call again with their answer in use. "
+    "The choice lasts for this session only.",
+    {"type": "object", "properties": {
+        "use": {"type": "string", "default": "", "description": "Version folder, e.g. 2700"}}})
+def db_version(use: str = "") -> dict:
+    import os
+    import db_index
+
+    versions = _paths.db_versions()
+    if use:
+        match = next((v for v in versions if v["version"] == str(use)), None)
+        if match is None:
+            return {"ok": False, "error": f"version {use} is not installed", "versions": versions}
+        previous = os.environ.get("FM27_BASE_DB_DIR")
+        os.environ["FM27_BASE_DB_DIR"] = match["path"]
+        try:
+            db_index.build()
+        except Exception as exc:  # noqa: BLE001 - a newer format may not be readable
+            if previous is None:
+                os.environ.pop("FM27_BASE_DB_DIR")
+            else:
+                os.environ["FM27_BASE_DB_DIR"] = previous
+            return {"ok": False, "error": f"version {use} cannot be read: {exc}", "versions": versions}
+    selected = os.environ.get("FM27_BASE_DB_DIR", "")
+    if not selected and len(versions) == 1:
+        selected = versions[0]["path"]
+    return {"ok": True, "versions": versions, "selected": selected,
+            "ask_user": not selected and len(versions) > 1}
+
+
+@register_tool(
     "db_lookup",
     "Search indexed FM27 base-database entities (nation, city, stadium, club, "
     "comp, local_region). Read the base DB to find real ids and current club "
     "division assignments before writing references; never invent an id. Pass "
     "division_dbid (with query='' if listing all clubs in a division) to inspect "
-    "every club currently assigned to a base-DB competition. One sqlite query, "
+    "every club currently assigned to a base-DB competition. Also returns, where "
+    "known: club city, stadium and team reputation (0-10000), stadium capacities, "
+    "and competition level (1 = top tier, empty for cups) and reputation (0-10000). "
+    "One sqlite query, "
     "no editor needed. Results are capped by limit, so `count == limit` means "
     "there are probably more: narrow the query rather than raising limit.",
     {"type": "object", "properties": {
@@ -544,6 +582,32 @@ def db_lookup(entity_type: str, query: str = "", nation_dbid: int | None = None,
     return db_index.lookup(entity_type, query, nation_dbid=nation_dbid,
                            gender=gender, division_dbid=division_dbid,
                            limit=int(limit))
+
+
+@register_tool(
+    "club_squad",
+    "List the players the base database has in a club's teams: name, birth date, "
+    "nationality, dbid and rdui. first_team marks the club's own team; other rows "
+    "belong to further teams of the same club. unresolved counts squad entries whose "
+    "person record could not be matched safely. Find the club DBID with db_lookup. "
+    "The first call builds a local people cache and takes about a minute. Needs a "
+    "database version with server_db.dat.",
+    {"type": "object", "properties": {"club_dbid": {"type": "integer"}},
+     "required": ["club_dbid"]})
+def club_squad(club_dbid: int) -> dict:
+    import db_index
+    import people_index
+
+    club = db_index.get_by_dbid("club", int(club_dbid))
+    if club is None:
+        return {"ok": False, "error": f"club DBID {club_dbid} not found"}
+    rows = db_index.squad_rows(int(club_dbid))
+    found = people_index.by_person_index([index for _team, index in rows])
+    players = [{**found[index], "team_dbid": team, "first_team": team == int(club_dbid)}
+               for team, index in rows if index in found]
+    players.sort(key=lambda p: (not p["first_team"], p["team_dbid"], p.get("name", "")))
+    return {"ok": True, "club": club["name"], "count": len(players),
+            "unresolved": len(rows) - len(players), "players": players}
 
 
 @register_tool(
@@ -895,35 +959,42 @@ def db_build_fmf(out_path: str, entities: list | None = None, spec_path: str = "
 
 @register_tool(
     "people_find",
-    "Find people in the base database by nationality, optionally narrowed by "
-    "birthplace (birth nation, birth city DBIDs, or a lat/lon polygon). Returns "
-    "dbid, rdui and birth city, not names. With out_path and set_attrs it writes "
-    "a spec file that applies set_attrs (e.g. {\"nationality\": <nation dbid>}) to "
-    "every match, ready for db_build_fmf(spec_path=...). Reads people_db.dat by a "
-    "heuristic record scan: it can miss people, so treat the result as a "
-    "candidate list.",
+    "Find people in the base database by name and/or nationality, optionally "
+    "narrowed by birthplace (birth nation, birth city DBIDs, or a lat/lon polygon). "
+    "Returns dbid, rdui, names, birth date, nationality and birth city. Pass name, "
+    "nation_dbid or both. Name search matches every word of name, ignoring case and "
+    "accents; the first one builds a local name cache and takes about a minute. With "
+    "out_path and set_attrs it writes a spec file that applies set_attrs (e.g. "
+    "{\"nationality\": <nation dbid>}) to every match, ready for "
+    "db_build_fmf(spec_path=...). Reads people_db.dat by a heuristic record scan: it "
+    "can miss people, so treat the result as a candidate list.",
     {"type": "object", "properties": {
         "nation_dbid": {"type": "integer", "description": "Nationality to search"},
+        "name": {"type": "string", "default": "", "description": "Words from the person's name"},
         "birth_nation_dbid": {"type": "integer"},
         "birth_city_dbids": {"type": "array", "items": {"type": "integer"}},
         "polygon": {"type": "array", "items": {"type": "array", "items": {"type": "number"}},
                     "description": "[[lat, lon], ...] around the birthplaces"},
         "set_attrs": {"type": "object"},
         "out_path": {"type": "string", "default": ""},
-        "limit": {"type": "integer", "default": 20}},
-     "required": ["nation_dbid"]})
-def people_find(nation_dbid: int, birth_nation_dbid: int | None = None,
+        "limit": {"type": "integer", "default": 20}}})
+def people_find(nation_dbid: int | None = None, birth_nation_dbid: int | None = None,
                 birth_city_dbids: list | None = None, polygon: list | None = None,
-                set_attrs: dict | None = None, out_path: str = "", limit: int = 20) -> dict:
+                set_attrs: dict | None = None, out_path: str = "", limit: int = 20,
+                name: str = "") -> dict:
     import json
     from pathlib import Path
     import people_index
 
     if bool(out_path) != bool(set_attrs):
         return {"ok": False, "error": "out_path and set_attrs belong together"}
-    found = people_index.find_people(
-        int(nation_dbid), birth_nation_dbid=birth_nation_dbid,
-        birth_city_dbids=birth_city_dbids, polygon=polygon)
+    try:
+        found = people_index.find_people(
+            None if nation_dbid is None else int(nation_dbid), name=name,
+            birth_nation_dbid=birth_nation_dbid,
+            birth_city_dbids=birth_city_dbids, polygon=polygon)
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc)}
     people = found["people"]
     result = {"ok": True, "count": len(people), "records_scanned": found["records_scanned"],
               "skipped_without_id": found["skipped_without_id"], "sample": people[:int(limit)]}

@@ -185,7 +185,7 @@ Override any path via environment variables:
 | `FM27_EDITOR_DATA_DIR` | Editor 27 `editor data` folder |
 | `FM27_GAME_LOG_DIR` | FM27 `Logs` folder (for `game_log_check`) |
 | `FM27_DB_VERSIONS_DIR` | Base database versions folder (`.../shared/data/database/db`) |
-| `FM27_BASE_DB_DIR` | Specific base DB folder (`.../2700/2700_fm`); rerun `fm27-editor-mcp init` after switching |
+| `FM27_BASE_DB_DIR` | Specific base DB folder (`.../2700/2700_fm`), skips the version choice; rerun `fm27-editor-mcp init` after switching |
 | `FM27_CACHE_DIR` | Local cache directory for generated SQLite/JSON caches |
 | `FM27_XML_BINARY_MAP` | Optional explicit path to a pre-built `xml_binary_map.json` |
 
@@ -194,8 +194,8 @@ Override any path via environment variables:
 | Category | Tools |
 |---|---|
 | Environment & sync | `env_status`, `list_editor_data`, `sync_to_game`, `rebase_xml`, `compile_runbook` |
-| Base DB lookup | `db_lookup` (supports `division_dbid` filter), `db_free_ids`, `db_compile_changes`, `pack_preflight_country` |
-| Database extensions | `db_build_fmf` (entity specs straight to `.fmf`), `people_find` (by nationality and birthplace, heuristic), `game_log_check` |
+| Base DB lookup | `db_version`, `db_lookup` (supports `division_dbid` filter), `club_squad`, `db_free_ids`, `db_compile_changes`, `pack_preflight_country` |
+| Database extensions | `db_build_fmf` (entity specs straight to `.fmf`), `people_find` (by name, nationality and birthplace, heuristic), `game_log_check` |
 | Schema | `schema_find`, `schema_node`, `schema_tree` |
 | Declarative build & `.fmf` | `pyramid_compile` (with L2.5 checks), `compile_fmf`, `fmf_inspect` (cbd `rlgr`, `PLgn`, `meta_verf`, `fles_count`, `fles_comps`), `pack_preflight_packs`, `europe_bundle` |
 | Surgical XML editing | `data_get`, `data_set`, `plan_verify`, `plan_apply`, `plan_revert`, `applied_plans` |
@@ -207,8 +207,35 @@ Override any path via environment variables:
 plus the XML next to it. Ways to reach common goals: `skills/fm27-editor/recipes.md`.
 
 People are updated with `{"table": "person", "dbid": ..., "rdui": ..., "attrs": {"nationality": ...}}`.
-`people_find` locates them in `people_db.dat`. The record layout there is only partly known: the scan
-returns ids and birth cities, not names, can miss people, and new people cannot be created.
+`people_find` locates them in `people_db.dat`. New people cannot be created.
+
+## Reading the base database
+
+Only the base database of the game install is read, never editor data files or save games.
+
+**Database version.** Version folders from `2700` upwards are listed by `db_version`. With more than
+one installed, the database tools refuse to run until one is selected for the session; on the command
+line set `FM27_BASE_DB_DIR`.
+
+**What is read.** The binary formats are only partly known; a value that cannot be assigned safely is
+left empty.
+
+| Entity | Values | Source |
+|---|---|---|
+| Club | city | `client_db.dat` `table_3` |
+| Club | team reputation (0-10000), stadium, division | `server_db.dat` `table_24` |
+| Stadium | capacity, seating, expansion and used capacity | `server_db.dat` `table_21` |
+| Competition | level (1 = top tier), reputation (0-10000) | `client_db.dat` `table_25` |
+| Squad | players of each team of a club | `server_db.dat` `table_24` |
+| Person | names, birth date, nationality, birth city | `people_db.dat`, names from `client_db.dat` |
+
+**Limits.** People are read by their primary nationality. A few records carry no readable id or no
+unambiguous person index and are missing from results (`skipped_without_id`, `unresolved`). Whether a
+squad entry is a loan or a permanent contract is not read. Reputation values are raw database values.
+Player abilities, contracts, positions and club finances are not read.
+
+The people cache (`people_index.sqlite`) is built on the first `people_find` or `club_squad` call and
+rebuilt when the database files change.
 
 ## Validation Layers (What Each Gate Certifies)
 

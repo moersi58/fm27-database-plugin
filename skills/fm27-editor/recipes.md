@@ -13,6 +13,12 @@ with `db_lookup` first and replace the `<...>` placeholders.
 For a stadium use `"table": "stadium"` with its `dbid` and `attrs` such as `name` or `capacity`.
 `schema_find` lists further columns.
 
+## Find a player or list a squad
+
+`people_find(name="<words>")` matches every word, ignoring case and accents; add `nation_dbid` to
+narrow it. `club_squad(club_dbid)` lists the players of a club's teams; `first_team` marks the club's
+own team, and `unresolved` counts entries that could not be matched to a person.
+
 ## Change many people at once
 
 `people_find` (nationality plus birth nation, birth cities or a lat/lon polygon) with `set_attrs`

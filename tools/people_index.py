@@ -1,13 +1,26 @@
-"""Find people in the FM27 base database (people_db.dat) by nationality and birthplace.
+"""Find people in the FM27 base database (people_db.dat) by name, nationality and birthplace.
 
-The record layout is only partly known, so this is a heuristic scan: a record is
-recognised by its nationality marker, and people whose ids cannot be located in
-the record are counted and skipped.
+The record layout is only partly known. A record is recognised by its nationality
+marker; the names and the birth date sit directly in front of it:
+
+    [first name ref][surname ref][common name ref][str full name][u16 day][u16 year]
+    [8 bytes]  03 02  [u32 nation index][u32 nation dbid] ... [u32 city index at +16]
+
+A name ref is an index into client_db name_table_extra_0/1/2 plus a flag byte; the
+first use of a name in the file is followed by the name itself. dbid and rdui are
+found further back in the record by a heuristic. The record's person index there is
+what the squad lists in server_db.dat refer to.
+
+All people are read once into a local SQLite cache; queries only read the cache.
 """
 from __future__ import annotations
 
+import datetime
+import json
 import re
+import sqlite3
 import struct
+import unicodedata
 from pathlib import Path
 
 import db_index
@@ -15,11 +28,231 @@ from fm27_editor_mcp import paths as _paths
 
 _SCAN_AFTER = 2500
 _SCAN_BEFORE = 700
+_MAX_NAME = 200
+_MAX_NAME_MATCHES = 5000
+_NAME_KEYS = ("name", "first_name", "last_name", "common_name", "full_name")
+_CACHE_VERSION = 2
+_FOLD = str.maketrans({"đ": "d", "ø": "o", "ł": "l", "ß": "ss", "æ": "ae", "œ": "oe", "ı": "i", "þ": "th", "’": "'"})
+# [u32 person index][u32 dbid][u32 rdui == dbid]
+_IDENTITY = re.compile(rb"(..[\x00-\x0f]\x00)(....)\2", re.DOTALL)
 
 
 def _member(base: Path, filename: str, block: str) -> bytes:
     raw = (base / filename).read_bytes()
     return db_index._read_member(raw, raw.find(db_index.ZSTD_MAGIC), db_index._read_toc(raw), block)
+
+
+def _people_data(base: Path) -> bytes:
+    raw = (base / "people_db.dat").read_bytes()
+    return db_index.extract(raw[raw.find(db_index.ZSTD_MAGIC):])
+
+
+def _name_table(base: Path, block: str) -> list[str]:
+    data = _member(base, "client_db.dat", block)
+    (count,) = struct.unpack_from("<I", data, 8)
+    offset = 12
+    names = []
+    for _ in range(count):
+        offset += 4
+        name, offset = db_index._rd_str(data, offset)
+        names.append(name)
+    return names
+
+
+def _name_tables(base: Path) -> tuple:
+    """(first names, surnames, common names)."""
+    return tuple(_name_table(base, f"name_table_extra_{number}") for number in range(3))
+
+
+def _places(base: Path) -> tuple[list[dict], list[dict]]:
+    lang = _paths.lang_db_path(base).name
+    nations = db_index._parse_nations(_member(base, lang, "8_9"))
+    cities = db_index._parse_cities(
+        _member(base, lang, "8_2"), _member(base, "client_db.dat", "table_2"), nations)
+    return nations, cities
+
+
+def _starts(data: bytes, nations: list[dict], wanted: list[int]) -> list[int]:
+    """Offsets of the nationality marker of every person with one of the `wanted` nation indexes."""
+    markers = b"|".join(re.escape(struct.pack("<II", i, nations[i]["dbid"])) for i in wanted)
+    return [m.start() + 2 for m in re.finditer(rb"\x03\x02(?:" + markers + rb")", data)]
+
+
+def _string_before(data: bytes, end: int) -> tuple[int, str] | None:
+    """(offset, text) of the length-prefixed string that ends at `end`."""
+    for length in range(_MAX_NAME + 1):
+        offset = end - length - 4
+        if offset < 0:
+            break
+        if struct.unpack_from("<I", data, offset)[0] == length:
+            try:
+                return offset, data[offset + 4:end].decode("utf-8")
+            except UnicodeDecodeError:
+                continue
+    return None
+
+
+def _name_ref(data: bytes, end: int, table: list[str]) -> tuple[int, str] | None:
+    """(offset, name) of the name reference that ends at `end`; name is "" when unset."""
+    # first use of a name: [index][01][str name][index][12 bytes]
+    (index,) = struct.unpack_from("<i", data, end - 16)
+    if 0 <= index < len(table):
+        name = table[index].encode("utf-8")
+        head = struct.pack("<iBI", index, 1, len(name)) + name
+        offset = end - 16 - len(head)
+        if data[offset:offset + len(head)] == head:
+            return offset, table[index]
+    # later use: [index][00]
+    (index,) = struct.unpack_from("<i", data, end - 5)
+    if data[end - 1] != 0 or not -1 <= index < len(table):
+        return None
+    return end - 5, table[index] if index >= 0 else ""
+
+
+def _birth_date(data: bytes, start: int) -> str | None:
+    day, year = struct.unpack_from("<HH", data, start - 14)
+    if not 1900 < year <= 2100 or not 1 <= day <= 366:
+        return None
+    return (datetime.date(year, 1, 1) + datetime.timedelta(days=day - 1)).isoformat()
+
+
+def _names(data: bytes, start: int, tables: tuple) -> dict:
+    """Names of the record whose nationality marker is at `start`; {} when they cannot be read."""
+    full = _string_before(data, start - 14)
+    if full is None:
+        return {}
+    end, full_name = full
+    found = []
+    for table in reversed(tables):
+        ref = _name_ref(data, end, table)
+        if ref is None:
+            return {}
+        end, name = ref
+        found.append(name)
+    common, last, first = found
+    return {
+        "name": common or f"{first} {last}".strip() or full_name,
+        "first_name": first,
+        "last_name": last,
+        "common_name": common,
+        "full_name": full_name,
+    }
+
+
+def _fold(text: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", text.lower().translate(_FOLD))
+    return "".join(c for c in decomposed if not unicodedata.combining(c))
+
+
+def _identity(data: bytes, start: int, end: int) -> tuple[int, int] | None:
+    """(person index, dbid) of the record whose nationality marker is at `start`."""
+    begin = start + 20
+    before = data[max(0, begin - _SCAN_BEFORE):begin]
+    stop = min(end, begin + _SCAN_AFTER)
+    position = begin
+    while match := _IDENTITY.search(data, position, stop):
+        (index,) = struct.unpack("<I", match[1])
+        (dbid,) = struct.unpack("<I", match[2])
+        if index > 0 and dbid > 1000 and match[1] in before:
+            return index, dbid
+        position = match.start() + 1
+    return None
+
+
+def _source_identity(base: Path) -> str:
+    files = {"cache": _CACHE_VERSION}
+    for path in (base / "people_db.dat", base / "client_db.dat", _paths.lang_db_path(base)):
+        stat = path.stat()
+        files[path.name] = [str(path.resolve()), stat.st_size, stat.st_mtime_ns]
+    return json.dumps(files, sort_keys=True)
+
+
+def _rows(base: Path, nations: list[dict], cities: list[dict]):
+    tables = _name_tables(base)
+    data = _people_data(base)
+    starts = _starts(data, nations, list(range(len(nations))))
+    for number, start in enumerate(starts):
+        identity = _identity(data, start, starts[number + 1] if number + 1 < len(starts) else len(data))
+        names = _names(data, start, tables)
+        (nation_index,) = struct.unpack_from("<I", data, start)
+        (city_index,) = struct.unpack_from("<I", data, start + 16)
+        city = cities[city_index] if city_index < len(cities) else None
+        search = " | ".join((names.get("name", ""), f"{names.get('first_name', '')} {names.get('last_name', '')}",
+                             names.get("full_name", "")))
+        yield (
+            identity[0] if identity else None,
+            identity[1] if identity else None,
+            *(names.get(key, "") for key in _NAME_KEYS),
+            _birth_date(data, start),
+            nations[nation_index]["dbid"],
+            nations[nation_index]["name"],
+            city["dbid"] if city else None,
+            city["name"] if city else None,
+            _fold(names.get("name", "")),
+            _fold(search),
+        )
+
+
+def build(*, db_dir: Path | None = None, out_path: Path | None = None) -> Path:
+    """Create the people cache, or return it unchanged when it matches the database."""
+    base = db_dir or _paths.base_db_dir()
+    dest = out_path or _paths.cache_file("people_index.sqlite")
+    source = _source_identity(base)
+    if dest.exists():
+        conn = sqlite3.connect(dest.resolve().as_uri() + "?mode=ro", uri=True)
+        try:
+            if db_index._index_matches(conn, source):
+                return dest
+        finally:
+            conn.close()
+
+    nations, cities = _places(base)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_suffix(".sqlite.tmp")
+    tmp.unlink(missing_ok=True)
+    conn = sqlite3.connect(str(tmp))
+    try:
+        conn.execute("CREATE TABLE index_source (identity TEXT NOT NULL)")
+        conn.execute(f"CREATE TABLE people (person_index INTEGER, dbid INTEGER, {', '.join(_NAME_KEYS)}, "
+                     "birth_date TEXT, nation_dbid INTEGER, nation TEXT, birth_city_dbid INTEGER, "
+                     "birth_city TEXT, sort_name TEXT, search TEXT)")
+        conn.executemany(f"INSERT INTO people VALUES ({','.join('?' * 14)})", _rows(base, nations, cities))
+        conn.execute("CREATE INDEX idx_people_index ON people(person_index)")
+        conn.execute("CREATE INDEX idx_people_nation ON people(nation_dbid)")
+        conn.execute("INSERT INTO index_source VALUES (?)", (source,))
+        conn.commit()
+    finally:
+        conn.close()
+    tmp.replace(dest)
+    return dest
+
+
+def _query(index: Path, where: str, params: list) -> list[dict]:
+    conn = sqlite3.connect(index.resolve().as_uri() + "?mode=ro", uri=True)
+    conn.row_factory = sqlite3.Row
+    try:
+        return [dict(row) for row in conn.execute(f"SELECT * FROM people WHERE {where}", params)]
+    finally:
+        conn.close()
+
+
+def _person(row: dict) -> dict:
+    person = {key: row[key] for key in (
+        "dbid", *_NAME_KEYS, "birth_date", "nation_dbid", "nation", "birth_city_dbid", "birth_city")}
+    person["rdui"] = row["dbid"]
+    return person
+
+
+def by_person_index(indexes: list[int], *, db_dir: Path | None = None,
+                    index_path: Path | None = None) -> dict[int, dict]:
+    """People for the person indexes of a squad list; ambiguous indexes are left out."""
+    index = build(db_dir=db_dir, out_path=index_path)
+    found: dict[int, list[dict]] = {}
+    for offset in range(0, len(indexes), 500):
+        chunk = indexes[offset:offset + 500]
+        for row in _query(index, f"person_index IN ({','.join('?' * len(chunk))})", chunk):
+            found.setdefault(row["person_index"], []).append(row)
+    return {number: _person(rows[0]) for number, rows in found.items() if len(rows) == 1}
 
 
 def _inside(lat: float, lon: float, polygon: list) -> bool:
@@ -30,61 +263,52 @@ def _inside(lat: float, lon: float, polygon: list) -> bool:
     return inside
 
 
-def _identity(data: bytes, start: int, end: int) -> tuple[int, int] | None:
-    """(dbid, rdui) of the record whose birth city field ends at `start`."""
-    window = data[start:min(end, start + _SCAN_AFTER)]
-    before = data[max(0, start - _SCAN_BEFORE):start]
-    for offset in range(len(window) - 12):
-        index, dbid, rdui = struct.unpack_from("<III", window, offset)
-        if dbid == rdui and dbid > 1000 and 0 < index < 800000 and struct.pack("<I", index) in before:
-            return dbid, rdui
-    return None
-
-
 def find_people(
-    nation_dbid: int,
+    nation_dbid: int | None = None,
     *,
+    name: str = "",
     birth_nation_dbid: int | None = None,
     birth_city_dbids: list | None = None,
     polygon: list | None = None,
     db_dir: Path | None = None,
+    index_path: Path | None = None,
 ) -> dict:
-    """People with nationality `nation_dbid`. Birthplace filters are combined with AND."""
+    """People by nationality and/or name. All filters are combined with AND."""
+    if nation_dbid is None and not name:
+        raise ValueError("pass nation_dbid, name or both")
+    words = _fold(name).split()
+    if name and not words:
+        raise ValueError("name is empty")
     base = db_dir or _paths.base_db_dir()
-    nations = db_index._parse_nations(_member(base, "lang_db.dat", "8_9"))
-    cities = db_index._parse_cities(
-        _member(base, "lang_db.dat", "8_2"), _member(base, "client_db.dat", "table_2"), nations)
-    nation_index = next((i for i, n in enumerate(nations) if n["dbid"] == nation_dbid), None)
-    if nation_index is None:
+    nations, cities = _places(base)
+    if nation_dbid is not None and not any(n["dbid"] == nation_dbid for n in nations):
         raise ValueError(f"nation DBID {nation_dbid} not found")
+
+    where = ["instr(search, ?) > 0"] * len(words)
+    params: list = list(words)
+    if nation_dbid is not None:
+        where.append("nation_dbid = ?")
+        params.append(nation_dbid)
+    order = " ORDER BY (sort_name != ?), sort_name"
+    params.append(" ".join(words))
+    rows = _query(build(db_dir=base, out_path=index_path), " AND ".join(where) + order, params)
+    if name and len(rows) > _MAX_NAME_MATCHES:
+        raise ValueError(f"more than {_MAX_NAME_MATCHES} people match {name!r}; add a nationality or a longer name")
+
     wanted_cities = set(birth_city_dbids or [])
-
-    raw = (base / "people_db.dat").read_bytes()
-    data = db_index.extract(raw[raw.find(db_index.ZSTD_MAGIC):])
-    marker = struct.pack("<II", nation_index, nation_dbid)
-    starts = [m.start() for m in re.finditer(re.escape(marker), data) if data[m.start() - 1] == 2]
-
+    places = {city["dbid"]: city for city in cities}
     people: dict[int, dict] = {}
     skipped = 0
-    for number, start in enumerate(starts):
-        (city_index,) = struct.unpack_from("<I", data, start + 16)
-        city = cities[city_index] if city_index < len(cities) else None
+    for row in rows:
+        city = places.get(row["birth_city_dbid"])
         if birth_nation_dbid is not None and (not city or city["nation_dbid"] != birth_nation_dbid):
             continue
         if wanted_cities and (not city or city["dbid"] not in wanted_cities):
             continue
         if polygon and (not city or not _inside(city["lat"], city["lon"], polygon)):
             continue
-        end = starts[number + 1] if number + 1 < len(starts) else len(data)
-        identity = _identity(data, start + 20, end)
-        if identity is None:
+        if row["dbid"] is None:
             skipped += 1
             continue
-        dbid, rdui = identity
-        people[dbid] = {
-            "dbid": dbid,
-            "rdui": rdui,
-            "birth_city_dbid": city["dbid"] if city else None,
-            "birth_city": city["name"] if city else None,
-        }
-    return {"people": list(people.values()), "records_scanned": len(starts), "skipped_without_id": skipped}
+        people[row["dbid"]] = _person(row)
+    return {"people": list(people.values()), "records_scanned": len(rows), "skipped_without_id": skipped}

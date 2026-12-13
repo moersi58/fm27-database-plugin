@@ -213,10 +213,39 @@ def db_versions_dir() -> Path:
     return game_dir() / "shared" / "data" / "database" / "db"
 
 
+def lang_db_path(base: Path) -> Path:
+    """Language database of a version folder; updates ship lang_update_db.dat instead."""
+    full = base / "lang_db.dat"
+    update = base / "lang_update_db.dat"
+    return full if full.exists() or not update.exists() else update
+
+
+def db_versions() -> list[dict]:
+    """Installed FM27 database versions (2700 and later) that can be read, oldest first."""
+    root = db_versions_dir()
+    found = []
+    for folder in sorted(root.iterdir()) if root.is_dir() else []:
+        if not folder.name.isdigit() or int(folder.name) < int(DEFAULT_DB_VERSION):
+            continue
+        base = folder / f"{folder.name}_fm"
+        if (base / "client_db.dat").is_file() and lang_db_path(base).is_file():
+            found.append({"version": folder.name, "path": str(base),
+                          "has_server_db": (base / "server_db.dat").is_file()})
+    return found
+
+
 def base_db_dir() -> Path:
     env = os.environ.get("FM27_BASE_DB_DIR")
     if env:
         return Path(env).expanduser()
+    versions = db_versions()
+    if len(versions) > 1:
+        names = ", ".join(v["version"] for v in versions)
+        raise ValueError(
+            f"several database versions are installed ({names}): ask the user which one to use, "
+            "then call db_version with it (command line: set FM27_BASE_DB_DIR)")
+    if versions:
+        return Path(versions[0]["path"])
     return db_versions_dir() / DEFAULT_DB_VERSION / DEFAULT_DB_SUBDIR
 
 
