@@ -8,6 +8,7 @@ Driven strictly by:
 
 Supports creating new rows (via table-55 ADDR records) and updating existing rows
 across city (2), club (3), nation (9), stadium (21), comp (25), and local_region (47).
+People (1) are handled by people_changes.py, media by media_changes.py.
 Within one compile batch, later entities (e.g. clubs) can reference newly-created
 entities from earlier in the same batch (e.g. cities, stadiums, comps) by name or dbid.
 
@@ -29,6 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import db_index  # noqa: E402
 import db_schema  # noqa: E402
 import media_changes  # noqa: E402
+import people_changes  # noqa: E402
 
 VERSION = 3754
 ADDR_TABLE = 55
@@ -50,8 +52,6 @@ ENTITY_TO_SCHEMA: dict[str, str] = {
     "local_region": "lcrg",
     "lreg": "lcrg",
     "lcrg": "lcrg",
-    "person": "pers",
-    "pers": "pers",
 }
 
 ENTITY_TO_INDEX: dict[str, str] = {
@@ -69,8 +69,6 @@ ENTITY_TO_INDEX: dict[str, str] = {
     "local_region": "local_region",
     "lreg": "local_region",
     "lcrg": "local_region",
-    "person": "person",
-    "pers": "person",
 }
 
 ENTITY_TYPE_ID: dict[str, int] = {
@@ -88,8 +86,6 @@ ENTITY_TYPE_ID: dict[str, int] = {
     "local_region": 47,
     "lreg": 47,
     "lcrg": 47,
-    "person": 1,
-    "pers": 1,
 }
 
 CONTINENT_IDS: dict[str, int] = {
@@ -167,14 +163,6 @@ COMMON_ALIASES: dict[str, dict[str, str]] = {
         "retractable_roof": "Srrf",
         "undersoil_heating": "Sush",
         "extinct": "Sext",
-    },
-    "pers": {
-        "first_name": "Pfna",
-        "second_name": "Psna",
-        "date_of_birth": "Pdob",
-        "city_of_birth": "Pcbi",
-        "nation": "Pnti",
-        "nationality": "Pnat",
     },
     "comp": {
         "name": "cnam",
@@ -357,6 +345,8 @@ class DbChangesCompiler:
         self.batch_by_name: dict[tuple[str, int, str], tuple[int, int]] = {}
         self.batch_by_dbid: dict[tuple[str, int], int] = {}
         self.next_dbid_cursor: dict[str, int] = {}
+        # Hints for the caller about what was or was not written.
+        self.notes: list[str] = []
 
     def _batch_key(self, index_type: str, name: str, gender: int | None) -> tuple[str, int, str]:
         g = int(gender or 0) if index_type in ("club", "comp") else 0
@@ -391,6 +381,12 @@ class DbChangesCompiler:
             if cid is not None:
                 return cid, (cid << 32) | cid
             raise ValueError(f"unknown continent reference: {ref!r}")
+        if index_type == "lang":
+            # Languages are not in db_index; like continents their uid repeats the id.
+            if isinstance(ref, int) or (isinstance(ref, str) and ref.strip().isdigit()):
+                lid = int(str(ref).strip())
+                return lid, (lid << 32) | lid
+            raise ValueError(f"language {ref!r}: give the language DBID, names cannot be looked up")
         if isinstance(ref, dict) and "dbid" in ref and "uid" in ref:
             return int(ref["dbid"]), int(ref["uid"])
         if isinstance(ref, int) or (isinstance(ref, str) and ref.strip().isdigit()):
@@ -487,10 +483,13 @@ class DbChangesCompiler:
             b = _parse_bool(val)
             return f'{indent}<boolean id="{tag_name}" value="{b}"/>'
 
-        if ftype in ("integer", "cash"):
+        if ftype in ("integer", "cash", "attribute"):
             iv = int(float(val))
             lo = fmeta.get("min")
             hi = fmeta.get("max")
+            if ftype == "attribute" and lo is None and hi is None:
+                # negative values are the editor's random ranges
+                lo, hi = -20, 20
             if lo is not None and iv < lo:
                 raise ValueError(f"{code} value {iv} < min {lo}")
             if hi is not None and iv > hi:
@@ -696,7 +695,8 @@ class DbChangesCompiler:
         """Compile a list of entity specs into db_changes <record> strings.
 
         Each item in `entities` has:
-          - table: "city" | "stadium" | "comp" | "club" | "nation" | "local_region" | "person"
+          - table: "city" | "stadium" | "comp" | "club" | "nation" | "local_region", or
+            "player" | "staff" | "person" (see people_changes.py)
           - mode: "create" | "update" (default "update" if dbid/match exists unless mode="create")
           - match / dbid / name: target identification for update, or name for batch lookup
           - nation: optional nation DBID or name to scope lookups
@@ -711,6 +711,15 @@ class DbChangesCompiler:
                 index_type, label, dbid, uid, recs = media_changes.compile_entity(self, item)
                 records.extend(recs)
                 created_or_updated.setdefault(index_type, {})[label] = (dbid, uid)
+                continue
+            if raw_table in people_changes.PEOPLE_TABLES:
+                label, dbid, uid, recs = people_changes.compile_entity(self, item)
+                records.extend(recs)
+                bucket = created_or_updated.setdefault("person", {})
+                key = label or str(dbid)
+                if key in bucket and bucket[key][0] != dbid:
+                    key = f"{key} [{dbid}]"
+                bucket[key] = (dbid, uid)
                 continue
             if raw_table not in ENTITY_TO_SCHEMA:
                 raise ValueError(f"unsupported table {raw_table!r}")
@@ -736,7 +745,7 @@ class DbChangesCompiler:
             gender = int(item.get("gender") or 0)
             # Women's creates and updates must write PLgn=1. Gender 0 stays the table default
             # so men's rows do not gain a redundant gender write.
-            if gender == 1 and schema_table != "pers" and "gender" not in attrs and "PLgn" not in attrs:
+            if gender == 1 and "gender" not in attrs and "PLgn" not in attrs:
                 attrs["gender"] = 1
 
             if mode == "create" and schema_table in ("nati", "natc"):
@@ -747,15 +756,6 @@ class DbChangesCompiler:
                     f"minted via ADDR db_changes — reuse a clean extinct nation slot instead "
                     f"({slots})"
                 )
-
-            if schema_table == "pers":
-                # People are not in db_index, so the caller supplies their identity
-                # (see people_find). Creating people is not supported.
-                has_uid = item.get("uid") is not None or item.get("rdui") is not None
-                if mode != "update" or item.get("dbid") is None or not has_uid:
-                    raise ValueError("person entities support mode update only and need dbid plus rdui or uid")
-                if item.get("uid") is None:
-                    item = {**item, "uid": (int(item["rdui"]) << 32) | int(item["dbid"])}
 
             if mode == "create":
                 dbid, _rdui, uid = self._next_id(

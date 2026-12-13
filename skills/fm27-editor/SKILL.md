@@ -77,7 +77,8 @@ For changes to clubs, stadiums, cities, competitions, nations or people:
 
 Entity spec: `{"table": "club", "mode": "update", "match": "<name>", "nation": "<nation>", "attrs": {...}}`
 (see [recipes.md](recipes.md)). Tables: nation, national_team, city, stadium, club, comp,
-local_region, person, media_source, journalist. `schema_find` shows the columns of a table.
+local_region, player, staff, person, media_source, journalist. `schema_find` shows the columns of a
+table, `person_fields` those of a person.
 
 Changes to many people (for example a new nationality by birthplace):
 
@@ -86,8 +87,11 @@ Changes to many people (for example a new nationality by birthplace):
     db_build_fmf(out_path, spec_path="people.json")
 
 `people_find` relies on a partly known record layout. Tell the user the match count and that
-people can be missing. Person rows can only be updated; the only people that can be created are
-journalists.
+people can be missing.
+
+Players and staff can be created and changed (see [recipes.md](recipes.md)). Only what you pass is
+written, so take every value from the user or ask; pass on the `notes` of the result. The current
+attributes, positions and contract of an existing person cannot be read: a change sets new values.
 
 Do not start tests or checks on your own; the user decides when to load the file in the game.
 

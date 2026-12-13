@@ -75,7 +75,18 @@ except ImportError:
     _zstandard = None
 
 
+ZSTD_FRAME_MAGIC = b"\x28\xb5\x2f\xfd"
+
+
+def _strip_frame_length(data: bytes) -> bytes:
+    """Drop the u32 frame length that some community tools put before each zstd frame."""
+    if data[4:8] == ZSTD_FRAME_MAGIC and struct.unpack_from("<I", data)[0] == len(data) - 4:
+        return data[4:]
+    return data
+
+
 def zstd_decompress(data: bytes) -> bytes:
+    data = _strip_frame_length(data)
     if _stdlib_zstd is not None:
         try:
             return _stdlib_zstd.decompress(data)

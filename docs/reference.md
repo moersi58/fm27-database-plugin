@@ -196,7 +196,7 @@ Override any path via environment variables:
 |---|---|
 | Environment & sync | `game_folder`, `env_status`, `list_editor_data`, `sync_to_game`, `rebase_xml`, `compile_runbook` |
 | Base DB lookup | `db_version`, `db_lookup` (supports `division_dbid` filter), `club_squad`, `db_free_ids`, `db_compile_changes`, `pack_preflight_country` |
-| Database extensions | `db_build_fmf` (entity specs straight to `.fmf`), `people_find` (by name, nationality and birthplace, heuristic), `media_find` (media and journalists of a `.fmf`), `game_log_check` |
+| Database extensions | `db_build_fmf` (entity specs straight to `.fmf`), `person_fields` (columns of players, staff, officials, agents), `people_find` (by name, nationality and birthplace, heuristic), `media_find` (media and journalists of a `.fmf`), `game_log_check` |
 | Schema | `schema_find`, `schema_node`, `schema_tree` |
 | Declarative build & `.fmf` | `pyramid_compile` (with L2.5 checks), `compile_fmf`, `fmf_inspect` (cbd `rlgr`, `PLgn`, `meta_verf`, `fles_count`, `fles_comps`), `pack_preflight_packs`, `pack_merge`, `europe_bundle` |
 | Surgical XML editing | `data_get`, `data_set`, `plan_verify`, `plan_apply`, `plan_revert`, `applied_plans` |
@@ -216,8 +216,25 @@ after a game update or a change of database version.
 `db_build_fmf` takes the same entity specs as `db_compile_changes` and writes a database-only `.fmf`
 plus the XML next to it. Ways to reach common goals: `skills/fm27-editor/recipes.md`.
 
-People are updated with `{"table": "person", "dbid": ..., "rdui": ..., "attrs": {"nationality": ...}}`.
-`people_find` locates them in `people_db.dat`. New people cannot be created, except journalists.
+### Players and staff
+
+Tables `player`, `staff` and `person`, mode `create` or `update`. An update names the person by
+`dbid` plus `rdui` from `people_find`, which reads `people_db.dat`. A create needs `first_name`,
+`second_name`, `date_of_birth` and `nation`; `dbid` is chosen from 2000000000 upwards. `player`
+creates a player, `staff` a non-player, `person_type` `"player / non player"` both. Officials and
+agents can be changed but not created.
+
+Attributes are columns of the editor's schema (codes, editor labels or short names, see
+`person_fields`), flat or under `attrs`; `positions` and `attributes` may group them. Only what is
+given is written. The result carries `notes`, for example about usual values left to the game.
+
+- `nation` is the column `Pnti`, which files made by the editor use for a person's nation.
+  `nationality` is `Pnat`; whether the game reads it the same way is not verified.
+- `weight` (kg, `Pwes`) is not in the editor's schema but written by published updates.
+- List rows follow the shape found in real files for the lists named in `recipes.md`; other lists
+  are written in a generic shape and reported in `notes`.
+- Not verified: loading created people in the game. Not possible: reading attributes, positions or
+  contracts of existing people, and removing people from the base database.
 
 ### Media and journalists
 

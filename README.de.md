@@ -103,7 +103,7 @@ im Spiel geprüft.*
 
 **🧪 Neu und noch nicht erprobt:** Personensuche nach Namen, Kader, Vereins- und Stadiondetails, der
 direkte Weg von der Änderung zur `.fmf`, die Auswertung des Fehlerprotokolls, Zeitungen, Sender,
-Fanmedien und Journalisten anlegen und ändern, Regionalstaffeln mit direktem Aufstieg und das
+Fanmedien und Journalisten anlegen und ändern, Spieler und Personal anlegen und ändern, Regionalstaffeln mit direktem Aufstieg und das
 Zusammenführen mehrerer `.fmf`-Dateien mit Konfliktliste.
 
 **⛔ Noch nicht im Plugin:** Medien nachschlagen, die nur in der Datenbank des Spiels stehen, sowie

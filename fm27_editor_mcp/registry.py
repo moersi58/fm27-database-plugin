@@ -668,16 +668,18 @@ def db_free_ids(entity_type: str, count: int = 1) -> list:
     "Turn entity specs into an FM27 <list id='db_changes'> XML block. Each entity "
     "is an object of the form {table, mode, dbid, attrs} (aliases {type, action, "
     "dbid, columns} are also accepted): table is one of nation, city, stadium, "
-    "club, comp, local_region, person, media_source, journalist; mode is create or update "
-    "(person: update only, with dbid and rdui from people_find). media_source and journalist "
+    "club, comp, local_region, player, staff, person, media_source, journalist; mode is create "
+    "or update. People: create needs first_name, second_name, date_of_birth and nation (ids "
+    "are chosen for you); update needs dbid plus rdui from people_find. Every other column "
+    "is optional and only what you pass is written; see person_fields. media_source and journalist "
     "attrs: see recipes.md in the fm27-editor skill; their ids are chosen for you on create, "
     "and an existing one is referred to by dbid plus rdui from media_find. For the other "
     "tables dbid is required and must "
     "come from db_free_ids for a create, never invented, because an invented id "
     "collides with a real row and the editor keeps whichever it loaded first; attrs "
     "maps database column codes (Cnam, Cprs, ...) or friendly aliases to values. "
-    "Validates column codes against the local db_schema cache and returns the XML plus "
-    "the dbid-to-uid mapping without writing to disk.",
+    "Validates column codes against the local db_schema cache and returns the XML, the "
+    "dbid-to-uid mapping and notes to pass on to the user, without writing to disk.",
     {"type": "object", "properties": {
         "entities": {"type": "array", "items": {"type": "object"}}},
      "required": ["entities"]})
@@ -687,7 +689,23 @@ def db_compile_changes(entities: list) -> dict:
     xml, mapping = compiler.compile_xml(entities)
     return {"xml": xml, "entities": {t: {k: {"dbid": v[0], "uid": v[1]}
                                          for k, v in d.items()}
-                                     for t, d in mapping.items()}}
+                                     for t, d in mapping.items()},
+            "notes": compiler.notes}
+@register_tool(
+    "person_fields",
+    "The columns a player, staff member, official or agent can hold, from the editor's "
+    "schema, for db_build_fmf entities. Without query: every code with its label. With "
+    "query (part of a code, label or alias): type, range, allowed values and list columns.",
+    {"type": "object", "properties": {
+        "person_type": {"type": "string", "default": "player",
+                        "description": "player, staff, official, agent or player / non player"},
+        "query": {"type": "string", "default": ""}}})
+def person_fields(person_type: str = "player", query: str = "") -> dict:
+    import db_schema
+    import people_changes
+    return people_changes.describe(db_schema.build(), person_type, query)
+
+
 @register_tool(
     "media_find",
     "List the media sources and journalists that a .fmf creates or renames, with dbid, rdui "
@@ -984,7 +1002,8 @@ def db_build_fmf(out_path: str, entities: list | None = None, spec_path: str = "
     if not overwrite and (out.exists() or xml_path.exists()):
         return {"ok": False, "error": f"destination exists (pass overwrite=True): {out} / {xml_path}"}
 
-    changes, _ = db_changes_compiler.DbChangesCompiler().compile_xml(items)
+    compiler = db_changes_compiler.DbChangesCompiler()
+    changes, _ = compiler.compile_xml(items)
     today = date.today()
     title = title or out.stem
     xml_path.write_text("\n".join([
@@ -1007,6 +1026,7 @@ def db_build_fmf(out_path: str, entities: list | None = None, spec_path: str = "
                          author=author, verify_version="27.0.0", overwrite=overwrite)
     result["xml_path"] = str(xml_path)
     result["entities_in_spec"] = len(items)
+    result["notes"] = compiler.notes
     return result
 
 

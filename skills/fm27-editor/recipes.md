@@ -25,6 +25,31 @@ own team, and `unresolved` counts entries that could not be matched to a person.
 and `out_path`, then `db_build_fmf(spec_path=...)`. Report the match count and that the scan can
 miss people.
 
+## Players and staff
+
+`db_build_fmf` with `player` or `staff` entities. A create needs `first_name`, `second_name`,
+`date_of_birth` and `nation`; ids are chosen for you:
+
+    {"table": "player", "mode": "create", "attrs": {"first_name": "<first>", "second_name": "<second>",
+     "date_of_birth": "<yyyy-mm-dd>", "nation": "<nation>", "club": <club dbid>,
+     "contract_expires": "<yyyy-mm-dd>", "current_ability": <0-200>, "potential_ability": <0-200>},
+     "positions": {"st": <1-20>, "amc": <1-20>}, "attributes": {"finishing": <1-20>}}
+    {"table": "staff", "mode": "create", "attrs": {"first_name": "<first>", "second_name": "<second>",
+     "date_of_birth": "<yyyy-mm-dd>", "nation": "<nation>", "club": <club dbid>, "job": <number>}}
+
+To change someone, use `"mode": "update"` with `dbid` and `rdui` from `people_find`.
+
+- `person_fields(person_type, query)` lists every column with its range and allowed values.
+- Positions: `gk dl dc dr wbl wbr dm ml mc mr aml amc amr st`.
+- Attributes that are left out are filled by the game. A negative value is one of the editor's random
+  ranges; `potential_ability` -10 to -1 (and in between, like -85) likewise.
+- Lists take rows: `second_nations`, `languages`, `playing_history`, `non_playing_history`,
+  `achievements`, `favourite_clubs`, `trained_in_nation`, `trained_at_club`, `days_at_club`, e.g.
+  `"playing_history": [{"year": 2025, "club": <dbid>, "apps": 20, "goals": 3}]`.
+  Rows are added; nothing is removed.
+- Languages are given by DBID; their names cannot be looked up.
+- A club created earlier in the same list can be named as the person's `club`.
+
 ## Newspapers, broadcasters, fan media and journalists
 
 `db_build_fmf` with `media_source` and `journalist` entities; a create needs no id:
