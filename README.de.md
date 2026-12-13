@@ -75,6 +75,12 @@
 
 </details>
 
+## 🌍 Beispiel: eine Nation wiederherstellen
+
+> 💬 *Belebe den Südjemen wieder, ordne ihm seine Städte und Vereine zu und lege zwei Ligen und einen Pokal an.*
+
+**[Das ganze Beispiel Schritt für Schritt →](docs/beispiel-nation.md)**
+
 ## ⚙️ So läuft es ab
 
 ```mermaid

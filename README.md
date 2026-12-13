@@ -75,6 +75,12 @@
 
 </details>
 
+## 🌍 Example: bring a nation back
+
+> 💬 *Revive South Yemen, give it its cities and clubs, and create two divisions and a cup.*
+
+**[The whole example step by step →](docs/example-nation.md)**
+
 ## ⚙️ How it works
 
 ```mermaid
