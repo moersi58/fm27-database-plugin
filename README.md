@@ -11,29 +11,25 @@ Standalone MCP server and Python tools to build, check, and pack **Football Mana
 - **Safe plan/apply workflow (`data_get`, `data_set`, `plan_verify`, `plan_apply`, `plan_revert`)**: Surgical, hash-locked XML mutations with pre-image backups and rollback.
 - **Sync to FM27 (`sync_to_game`, `list_editor_data`)**: Copies compiled `.fmf` packs into FM27's `editor data` folder.
 
-## Quick start with Claude Code
+## Claude Code plugin
 
-For people who want to build database extensions by describing them in plain language. You need
-Python 3.11+, [Claude Code](https://claude.com/claude-code), and your own copies of FM27 and the
-FM27 Editor. In PowerShell:
+For people who want to build their own database extensions by describing them in plain language.
+The plugin contains the tools and the instructions for Claude, but no database changes and no game
+data. You need [Claude Code](https://claude.com/claude-code),
+[uv](https://docs.astral.sh/uv/) and your own copies of FM27 and the FM27 Editor.
 
-```powershell
-git clone <repository-url>
-cd fm27-editor-mcp
-py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e .
-.\.venv\Scripts\python.exe scripts\setup_claude_code.py
+In Claude Code:
+
+```text
+/plugin marketplace add OWNER/fm27-editor-mcp
+/plugin install fm27-editor@fm27-editor-mcp
 ```
 
-The setup script builds the local caches, installs the skill to `~/.claude/skills/fm27-editor` and
-registers the server for your user. Then start Claude Code in any folder and ask for what you want:
+Restart Claude Code and say "set up the FM27 editor". After that ask for what you want, for example:
 
-- "Rename club X and give it a new stadium name, build it as an .fmf and copy it into the game."
+- "Rename club X and build it as an .fmf."
 - "Create a second-tier league for nation X with 16 clubs."
-- "Give everyone born in nation X who plays for nation Y the nationality of X."
 - "I started a career with the file. What does the game log say?"
-
-After updating the repository, run `fm27-editor-mcp init --force` once so the indexes are rebuilt.
 
 ## Prerequisites
 
@@ -226,7 +222,7 @@ Override any path via environment variables:
 ## Database extensions
 
 `db_build_fmf` takes the same entity specs as `db_compile_changes` and writes a database-only `.fmf`
-plus the XML next to it. Example spec: `examples/db_changes/spec.json`.
+plus the XML next to it. Ways to reach common goals: `skills/fm27-editor/recipes.md`.
 
 People are updated with `{"table": "person", "dbid": ..., "rdui": ..., "attrs": {"nationality": ...}}`.
 `people_find` locates them in `people_db.dat`. The record layout there is only partly known: the scan

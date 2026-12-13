@@ -1,0 +1,13 @@
+{
+  "name": "fm27-editor-mcp",
+  "owner": {
+    "name": "fm27-editor-mcp"
+  },
+  "plugins": [
+    {
+      "name": "fm27-editor",
+      "source": "./",
+      "description": "Build your own Football Manager 27 database extensions and leagues by describing them to Claude."
+    }
+  ]
+}

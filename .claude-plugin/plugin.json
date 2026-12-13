@@ -1,0 +1,20 @@
+{
+  "name": "fm27-editor",
+  "version": "0.2.0",
+  "description": "Build your own Football Manager 27 database extensions and leagues by describing them to Claude.",
+  "author": {
+    "name": "fm27-editor-mcp"
+  },
+  "license": "MIT",
+  "mcpServers": {
+    "fm27-editor": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--project",
+        "${CLAUDE_PLUGIN_ROOT}",
+        "fm27-editor-mcp"
+      ]
+    }
+  }
+}

@@ -15,12 +15,13 @@ The `fm27-editor` MCP handles the entire authoring, validation, and compilation 
 
 ## First-Time Setup
 
-Before the first build on a machine, initialize local caches from the user's FM27 install:
-
-    fm27-editor-mcp init
-    fm27-editor-mcp status
+Before the first build on a machine, follow the `setup` skill (without the plugin:
+`fm27-editor-mcp init`, then `fm27-editor-mcp status`).
 
 All generated caches (`db_index.sqlite`, `schema_cache.json`, `db_schema.json`, `xml_binary_map.json`) live in the user cache directory (`paths.cache_dir()`), never inside the repository.
+
+For what the user wants to achieve (rename, new league, moving clubs, reviving a nation, bulk
+changes), read [recipes.md](recipes.md) first.
 
 ## Autonomous Authoring Loop (Declarative Pyramids)
 
@@ -46,7 +47,7 @@ For changes to clubs, stadiums, cities, competitions, nations or people:
     game_log_check(fmf_path=...)           after the user has tested the file in FM27
 
 Entity spec: `{"table": "club", "mode": "update", "match": "<name>", "nation": "<nation>", "attrs": {...}}`
-(see `examples/db_changes/spec.json`). Tables: nation, national_team, city, stadium, club, comp,
+(see [recipes.md](recipes.md)). Tables: nation, national_team, city, stadium, club, comp,
 local_region, person. `schema_find` shows the columns of a table.
 
 Changes to many people (for example a new nationality by birthplace):
