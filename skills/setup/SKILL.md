@@ -18,5 +18,5 @@ and FM27 Editor installs.
 
 3. Show the result of `uv run --project "${CLAUDE_PLUGIN_ROOT}" fm27-editor-mcp status`.
    If a game or editor folder was not found, set the matching `FM27_*` variable from
-   `${CLAUDE_PLUGIN_ROOT}/README.md` ("Path Auto-Detection & Environment Overrides").
+   `${CLAUDE_PLUGIN_ROOT}/docs/reference.md` ("Path Auto-Detection & Environment Overrides").
 4. If the `fm27-editor` MCP tools are not listed yet, ask the user to restart Claude Code.

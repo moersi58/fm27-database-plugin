@@ -1,57 +1,83 @@
-# FM27 Database Builder – Plugin für Claude Code
+<p align="center"><img src="docs/img/banner-de.svg" alt="FM27 Database Builder" width="100%"></p>
 
-[English](README.md) · **Deutsch**
+<p align="center">[🇬🇧 English](README.md) &nbsp;·&nbsp; **🇩🇪 Deutsch**</p>
 
-Baue eigene Datenbank-Erweiterungen und Ligasysteme für den **Football Manager 27**, indem du Claude
-in normaler Sprache beschreibst, was du haben willst.
+<div align="center">
 
-Das Plugin enthält die Werkzeuge und die Anleitungen, die Claude dafür braucht. Es enthält **keine
-Datenbankänderungen und keine Spieldaten**: Alles wird aus deiner eigenen Installation gelesen, auf
-deinem eigenen Rechner.
+![FM27](https://img.shields.io/badge/Football%20Manager-27-127a4a)
+![Claude Code](https://img.shields.io/badge/Claude%20Code-Plugin-d97757)
+![Python](https://img.shields.io/badge/Python-3.11%2B-3776ab)
+![MIT](https://img.shields.io/badge/License-MIT-lightgrey)
 
+</div>
+
+<p align="center">Baue eigene Datenbank-Erweiterungen und Ligasysteme für den <b>Football Manager 27</b>, indem du Claude einfach beschreibst, was du haben willst.</p>
+
+> [!IMPORTANT]
+> **Ohne Datenbankänderungen und ohne Spieldaten.** Alles wird aus deiner eigenen Installation gelesen, auf deinem eigenen Rechner.
+
+> [!NOTE]
 > Frühe Version: Die neuesten Funktionen sind noch nicht vollständig im Spiel getestet.
 
-## Was du damit machen kannst
+## ✨ Was du damit machen kannst
 
-- Vereine, Stadien, Städte und Wettbewerbe umbenennen oder ändern
-- Ligasysteme mit Auf- und Abstieg und Pokalen anlegen
-- Vereine in ein anderes Land verschieben oder eine erloschene Nation wiederbeleben
-- Viele Personen auf einmal ändern, zum Beispiel die Nationalität nach Geburtsort
-- Eine ladefertige `.fmf`-Datei bauen und danach das Fehlerprotokoll des Spiels auswerten
+<table>
+<tr>
+<td width="33%" valign="top" align="center"><h3>✏️<br/>Bearbeiten</h3>Vereine, Stadien, Städte und Wettbewerbe umbenennen</td>
+<td width="33%" valign="top" align="center"><h3>🏆<br/>Ligen</h3>Auf- und Abstieg und Pokale</td>
+<td width="33%" valign="top" align="center"><h3>🌍<br/>Nationen</h3>Vereine verschieben oder eine erloschene Nation wiederbeleben</td>
+</tr>
+<tr>
+<td width="33%" valign="top" align="center"><h3>👥<br/>Personen</h3>Viele auf einmal ändern, z. B. Nationalität nach Geburtsort</td>
+<td width="33%" valign="top" align="center"><h3>📦<br/>Bauen</h3>Eine ladefertige <code>.fmf</code>-Datei</td>
+<td width="33%" valign="top" align="center"><h3>🩺<br/>Fehler suchen</h3>Danach das Fehlerprotokoll des Spiels auswerten</td>
+</tr>
+</table>
 
-## Installation
+## ⚙️ So läuft es ab
 
-Du brauchst:
+```mermaid
+flowchart LR
+    A(["💬 Du beschreibst es"]) --> B["🔎 Claude schlägt in deiner<br/>Datenbank nach"] --> C["📦 Baut die .fmf"] --> D(["⚽ Du spielst sie in FM27"])
+    D -- "Fehlerprotokoll" --> B
+```
 
-- den Football Manager 27 und den FM27 Editor (eigene Lizenz, Steam)
+## 🚀 Loslegen
+
+### Das brauchst du
+
+- Football Manager 27 und den FM27 Editor (eigene Lizenz, Steam)
 - [Claude Code](https://claude.com/claude-code)
-- [uv](https://docs.astral.sh/uv/) (Windows: `winget install --id=astral-sh.uv -e`)
+- [uv](https://docs.astral.sh/uv/) &nbsp;(Windows: `winget install --id=astral-sh.uv -e`)
 
-In Claude Code:
+### 1️⃣ Plugin installieren (in Claude Code)
 
 ```text
 /plugin marketplace add moersi58/fm27-database-claude-plugin
 /plugin install fm27-database-builder@fm27-database-claude-plugin
 ```
 
-Starte Claude Code neu und sage **„Richte den FM27 Editor ein“**. Danach frag einfach, zum Beispiel:
+### 2️⃣ Claude Code neu starten und sagen: **„Richte den FM27 Editor ein“**
 
-- „Benenne Verein X um und baue eine .fmf daraus.“
-- „Lege für Land X eine zweite Liga mit 16 Vereinen an.“
-- „Ich habe mit der Datei eine Karriere gestartet. Was steht im Fehlerprotokoll?“
+### 3️⃣ Sagen, was du haben willst
 
-Mache nach einem Spiel- oder Plugin-Update die Einrichtung erneut, damit die Indizes neu gebaut werden.
+> 💬 *Benenne Verein X um und baue eine .fmf daraus.*
+>
+> 💬 *Lege für Land X eine zweite Liga mit 16 Vereinen an.*
+>
+> 💬 *Ich habe mit der Datei eine Karriere gestartet. Was steht im Fehlerprotokoll?*
 
-## Gut zu wissen
+## 🧭 Gut zu wissen
 
 - Neue Nationen und neue Personen können nicht angelegt werden.
 - Die Personensuche kann Leute übersehen.
 - Regionalstaffeln gibt es nur mit Aufstiegsplayoff.
+- Nach einem Spiel- oder Plugin-Update die Einrichtung wiederholen.
 
-## Herkunft
+## 📚 Mehr
 
-Grundlage ist [fm27-editor-mcp](https://github.com/fmmodder/fm27-editor-mcp) von fmmodder (MIT),
-erweitert um Werkzeuge für Datenbank-Erweiterungen und als Plugin verpackt. Kein offizielles Produkt
-von Sports Interactive oder SEGA.
+[Rezepte](skills/fm27-editor/recipes.md) · [Technische Details](docs/reference.md) (beides auf Englisch)
 
-Technische Details (auf Englisch): [README.md](README.md#technical-reference)
+---
+
+<sub>Grundlage ist [fm27-editor-mcp](https://github.com/fmmodder/fm27-editor-mcp) von fmmodder (MIT), erweitert um Werkzeuge für Datenbank-Erweiterungen und als Plugin verpackt. Kein offizielles Produkt von Sports Interactive oder SEGA.</sub>
