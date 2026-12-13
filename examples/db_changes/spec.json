@@ -1,0 +1,11 @@
+{
+  "entities": [
+    {
+      "table": "club",
+      "mode": "update",
+      "match": "Arsenal",
+      "nation": "England",
+      "attrs": { "nickname": "The Example Gunners" }
+    }
+  ]
+}

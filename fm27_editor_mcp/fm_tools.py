@@ -236,6 +236,42 @@ def read_editor_log(tail_chars=20000):
             "text": text[-tail_chars:]}
 
 
+def game_log_check(fmf_path=""):
+    """Collect the game's competition errors and check which .fmf files it can load."""
+    log = _paths.game_logs_dir() / "comp errors.txt"
+    out = {"log_path": str(log), "log_exists": log.exists(), "messages": []}
+    if log.exists():
+        lines = log.read_text(errors="replace").splitlines()
+        out["log_modified"] = int(log.stat().st_mtime)
+        names = _comp_names(lines)
+        for line in sorted({ln.strip() for ln in lines if ln.strip()}):
+            match = re.search(r"Comp ID (\d+)", line)
+            name = names.get(int(match.group(1))) if match else None
+            out["messages"].append({"text": line, "competition": name})
+    game_files = sorted(p.name for p in GAME_DATA_DIR.glob("*.fmf"))
+    out["game_fmf_files"] = game_files
+    if fmf_path:
+        src = Path(fmf_path)
+        copy = GAME_DATA_DIR / src.name
+        out["file"] = {
+            "source_exists": src.exists(),
+            "in_game_folder": copy.exists(),
+            "game_copy_is_current": src.exists() and copy.exists() and src.read_bytes() == copy.read_bytes(),
+            "other_files_that_may_overlap": [n for n in game_files if n != src.name],
+        }
+    return out
+
+
+def _comp_names(lines):
+    """Competition id -> name for the ids mentioned in the log, if the index exists."""
+    ids = {int(m) for line in lines for m in re.findall(r"Comp ID (\d+)", line)}
+    if not ids or not _paths.db_index_path().exists():
+        return {}
+    import db_index
+    hits = {i: db_index.get_by_dbid("comp", i, index_path=_paths.db_index_path()) for i in ids}
+    return {i: hit["name"] for i, hit in hits.items() if hit}
+
+
 def parse_test_log(text):
     """Turn an editor.txt session log into a pass/fail verdict.
 

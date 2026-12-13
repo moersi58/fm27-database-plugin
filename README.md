@@ -11,6 +11,30 @@ Standalone MCP server and Python tools to build, check, and pack **Football Mana
 - **Safe plan/apply workflow (`data_get`, `data_set`, `plan_verify`, `plan_apply`, `plan_revert`)**: Surgical, hash-locked XML mutations with pre-image backups and rollback.
 - **Sync to FM27 (`sync_to_game`, `list_editor_data`)**: Copies compiled `.fmf` packs into FM27's `editor data` folder.
 
+## Quick start with Claude Code
+
+For people who want to build database extensions by describing them in plain language. You need
+Python 3.11+, [Claude Code](https://claude.com/claude-code), and your own copies of FM27 and the
+FM27 Editor. In PowerShell:
+
+```powershell
+git clone <repository-url>
+cd fm27-editor-mcp
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e .
+.\.venv\Scripts\python.exe scripts\setup_claude_code.py
+```
+
+The setup script builds the local caches, installs the skill to `~/.claude/skills/fm27-editor` and
+registers the server for your user. Then start Claude Code in any folder and ask for what you want:
+
+- "Rename club X and give it a new stadium name, build it as an .fmf and copy it into the game."
+- "Create a second-tier league for nation X with 16 clubs."
+- "Give everyone born in nation X who plays for nation Y the nationality of X."
+- "I started a career with the file. What does the game log say?"
+
+After updating the repository, run `fm27-editor-mcp init --force` once so the indexes are rebuilt.
+
 ## Prerequisites
 
 - Python 3.11+ (`cryptography` and `zstandard` install automatically via `pip`, with no system `zstd` CLI required)
@@ -181,6 +205,7 @@ Override any path via environment variables:
 | `FM27_EDITOR_EXE` | Path to `editor.exe` |
 | `FM27_GAME_DATA_DIR` | FM27 `editor data` folder (where New Career loads `.fmf` files) |
 | `FM27_EDITOR_DATA_DIR` | Editor 27 `editor data` folder |
+| `FM27_GAME_LOG_DIR` | FM27 `Logs` folder (for `game_log_check`) |
 | `FM27_DB_VERSIONS_DIR` | Base database versions folder (`.../shared/data/database/db`) |
 | `FM27_BASE_DB_DIR` | Specific base DB folder (`.../2700/2700_fm`); rerun `fm27-editor-mcp init` after switching |
 | `FM27_CACHE_DIR` | Local cache directory for generated SQLite/JSON caches |
@@ -192,10 +217,20 @@ Override any path via environment variables:
 |---|---|
 | Environment & sync | `env_status`, `list_editor_data`, `sync_to_game`, `rebase_xml`, `compile_runbook` |
 | Base DB lookup | `db_lookup` (supports `division_dbid` filter), `db_free_ids`, `db_compile_changes`, `pack_preflight_country` |
+| Database extensions | `db_build_fmf` (entity specs straight to `.fmf`), `people_find` (by nationality and birthplace, heuristic), `game_log_check` |
 | Schema | `schema_find`, `schema_node`, `schema_tree` |
 | Declarative build & `.fmf` | `pyramid_compile` (with L2.5 checks), `compile_fmf`, `fmf_inspect` (cbd `rlgr`, `PLgn`, `meta_verf`, `fles_count`, `fles_comps`), `pack_preflight_packs`, `europe_bundle` |
 | Surgical XML editing | `data_get`, `data_set`, `plan_verify`, `plan_apply`, `plan_revert`, `applied_plans` |
 | Optional Editor CLI | `scenario_build`, `scenario_validate`, `set_test_mode`, `run_tests`, `read_editor_log` |
+
+## Database extensions
+
+`db_build_fmf` takes the same entity specs as `db_compile_changes` and writes a database-only `.fmf`
+plus the XML next to it. Example spec: `examples/db_changes/spec.json`.
+
+People are updated with `{"table": "person", "dbid": ..., "rdui": ..., "attrs": {"nationality": ...}}`.
+`people_find` locates them in `people_db.dat`. The record layout there is only partly known: the scan
+returns ids and birth cities, not names, can miss people, and new people cannot be created.
 
 ## Validation Layers (What Each Gate Certifies)
 

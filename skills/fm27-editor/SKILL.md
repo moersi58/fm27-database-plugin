@@ -35,6 +35,31 @@ All generated caches (`db_index.sqlite`, `schema_cache.json`, `db_schema.json`, 
 
 Always check `db_lookup(entity_type="club", division_dbid=...)` before editing an existing base-DB division. Any untouched base-DB club left in that division still counts toward FM27's required team count (`pyramid_compile` enforces this automatically via its L2.5 semantic check and fails closed on mismatches).
 
+## Database Extensions (no new league system)
+
+For changes to clubs, stadiums, cities, competitions, nations or people:
+
+    db_lookup(...)                         find the real records; never invent an id
+    db_free_ids(entity_type, count)        only for new records
+    db_build_fmf(out_path, entities=[...]) entity specs straight to a loadable .fmf
+    sync_to_game(...)                      or give an out_path in the game's editor data folder
+    game_log_check(fmf_path=...)           after the user has tested the file in FM27
+
+Entity spec: `{"table": "club", "mode": "update", "match": "<name>", "nation": "<nation>", "attrs": {...}}`
+(see `examples/db_changes/spec.json`). Tables: nation, national_team, city, stadium, club, comp,
+local_region, person. `schema_find` shows the columns of a table.
+
+Changes to many people (for example a new nationality by birthplace):
+
+    people_find(nation_dbid, birth_nation_dbid | birth_city_dbids | polygon,
+                set_attrs={"nationality": <dbid>}, out_path="people.json")
+    db_build_fmf(out_path, spec_path="people.json")
+
+`people_find` is a heuristic scan and returns ids, not names. Tell the user the match count and
+that people can be missing. Person rows can only be updated, not created.
+
+Do not start tests or checks on your own; the user decides when to load the file in the game.
+
 ## Surgical Edits on Existing XML
 
 When modifying an existing XML file rather than compiling from `pyramid.json`:

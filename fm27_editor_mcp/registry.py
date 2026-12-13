@@ -571,7 +571,8 @@ def db_free_ids(entity_type: str, count: int = 1) -> list:
     "Turn entity specs into an FM27 <list id='db_changes'> XML block. Each entity "
     "is an object of the form {table, mode, dbid, attrs} (aliases {type, action, "
     "dbid, columns} are also accepted): table is one of nation, city, stadium, "
-    "club, comp, local_region; mode is create or update; dbid is required and must "
+    "club, comp, local_region, person; mode is create or update (person: update only, "
+    "with dbid and rdui from people_find); dbid is required and must "
     "come from db_free_ids for a create, never invented, because an invented id "
     "collides with a real row and the editor keeps whichever it loaded first; attrs "
     "maps database column codes (Cnam, Cprs, ...) or friendly aliases to values. "
@@ -826,6 +827,122 @@ def compile_fmf(
         "that FM27 plays through season rollover without runtime errors",
     ]
     return res
+
+
+@register_tool(
+    "db_build_fmf",
+    "Build a database-only extension in one step: entity specs (same shape as "
+    "db_compile_changes) straight to a loadable .fmf, with the intermediate XML "
+    "written next to it. Pass entities inline, or spec_path pointing to a JSON "
+    "file {\"entities\": [...]} (both are combined; use spec_path for bulk "
+    "changes). Refuses to overwrite unless overwrite=True. Does not copy the file "
+    "into the game: use sync_to_game or give an out_path inside the game's "
+    "editor data folder.",
+    {"type": "object", "properties": {
+        "out_path": {"type": "string", "description": "Destination .fmf path"},
+        "entities": {"type": "array", "items": {"type": "object"}},
+        "spec_path": {"type": "string", "default": ""},
+        "title": {"type": "string", "default": ""},
+        "description": {"type": "string", "default": ""},
+        "author": {"type": "string", "default": ""},
+        "overwrite": {"type": "boolean", "default": False}},
+     "required": ["out_path"]})
+def db_build_fmf(out_path: str, entities: list | None = None, spec_path: str = "",
+                 title: str = "", description: str = "", author: str = "",
+                 overwrite: bool = False) -> dict:
+    import json
+    from datetime import date
+    from pathlib import Path
+    from xml.sax.saxutils import quoteattr
+    import db_changes_compiler
+
+    items = list(entities or [])
+    if spec_path:
+        spec = json.loads(Path(spec_path).read_text(encoding="utf-8"))
+        items += spec["entities"] if isinstance(spec, dict) else spec
+    if not items:
+        return {"ok": False, "error": "no entities: pass entities or spec_path"}
+    out = Path(out_path)
+    xml_path = out.with_suffix(".xml")
+    if not overwrite and (out.exists() or xml_path.exists()):
+        return {"ok": False, "error": f"destination exists (pass overwrite=True): {out} / {xml_path}"}
+
+    changes, _ = db_changes_compiler.DbChangesCompiler().compile_xml(items)
+    today = date.today()
+    title = title or out.stem
+    xml_path.write_text("\n".join([
+        "<record>",
+        '\t<list id="verf">',
+        '\t\t<string value="27.0.0"/>',
+        "\t</list>",
+        f'\t<date id="EdDt" day="{today.day}" month="{today.month}" year="{today.year}" time="0"/>',
+        '\t<integer id="version" value="3756"/>',
+        '\t<boolean id="beta" value="false"/>',
+        '\t<string id="orvs" value="2700"/>',
+        '\t<string id="svvs" value="2700"/>',
+        f'\t<string id="description" value={quoteattr(description or title)}/>',
+        f'\t<string id="author" value={quoteattr(author)}/>',
+        '\t<list id="files"/>',
+        changes.rstrip("\n"),
+        "</record>\n",
+    ]), encoding="utf-8")
+    result = compile_fmf(str(xml_path), str(out), title=title, description=description,
+                         author=author, verify_version="27.0.0", overwrite=overwrite)
+    result["xml_path"] = str(xml_path)
+    result["entities_in_spec"] = len(items)
+    return result
+
+
+@register_tool(
+    "people_find",
+    "Find people in the base database by nationality, optionally narrowed by "
+    "birthplace (birth nation, birth city DBIDs, or a lat/lon polygon). Returns "
+    "dbid, rdui and birth city, not names. With out_path and set_attrs it writes "
+    "a spec file that applies set_attrs (e.g. {\"nationality\": <nation dbid>}) to "
+    "every match, ready for db_build_fmf(spec_path=...). Reads people_db.dat by a "
+    "heuristic record scan: it can miss people, so treat the result as a "
+    "candidate list.",
+    {"type": "object", "properties": {
+        "nation_dbid": {"type": "integer", "description": "Nationality to search"},
+        "birth_nation_dbid": {"type": "integer"},
+        "birth_city_dbids": {"type": "array", "items": {"type": "integer"}},
+        "polygon": {"type": "array", "items": {"type": "array", "items": {"type": "number"}},
+                    "description": "[[lat, lon], ...] around the birthplaces"},
+        "set_attrs": {"type": "object"},
+        "out_path": {"type": "string", "default": ""},
+        "limit": {"type": "integer", "default": 20}},
+     "required": ["nation_dbid"]})
+def people_find(nation_dbid: int, birth_nation_dbid: int | None = None,
+                birth_city_dbids: list | None = None, polygon: list | None = None,
+                set_attrs: dict | None = None, out_path: str = "", limit: int = 20) -> dict:
+    import json
+    from pathlib import Path
+    import people_index
+
+    if bool(out_path) != bool(set_attrs):
+        return {"ok": False, "error": "out_path and set_attrs belong together"}
+    found = people_index.find_people(
+        int(nation_dbid), birth_nation_dbid=birth_nation_dbid,
+        birth_city_dbids=birth_city_dbids, polygon=polygon)
+    people = found["people"]
+    result = {"ok": True, "count": len(people), "records_scanned": found["records_scanned"],
+              "skipped_without_id": found["skipped_without_id"], "sample": people[:int(limit)]}
+    if out_path:
+        spec = {"entities": [{"table": "person", "dbid": p["dbid"], "rdui": p["rdui"],
+                              "attrs": set_attrs} for p in people]}
+        Path(out_path).write_text(json.dumps(spec), encoding="utf-8")
+        result["spec_path"] = out_path
+    return result
+
+
+@register_tool(
+    "game_log_check",
+    "After a test in FM27: return the game's competition error messages (with "
+    "competition names), list the .fmf files in the game's editor data folder, "
+    "and with fmf_path check that the game has the current copy of that file.",
+    {"type": "object", "properties": {"fmf_path": {"type": "string", "default": ""}}})
+def game_log_check(fmf_path: str = "") -> dict:
+    return fm_tools.game_log_check(fmf_path)
 
 
 @register_tool(

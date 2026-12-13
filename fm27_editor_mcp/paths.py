@@ -181,6 +181,13 @@ def editor_logs_dir() -> Path:
     return _si_user_root(EDITOR_APP_ID, "Editor 27", appdata=True) / "Logs"
 
 
+def game_logs_dir() -> Path:
+    env = os.environ.get("FM27_GAME_LOG_DIR")
+    if env:
+        return Path(env).expanduser()
+    return _si_user_root(GAME_APP_ID, "Football Manager 27", appdata=True) / "Logs"
+
+
 def editor_compat_data_dir() -> Path:
     return _find_compatdata(EDITOR_APP_ID)
 

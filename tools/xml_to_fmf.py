@@ -89,6 +89,48 @@ TYPED_SUBRECORD_4CC = frozenset({
 })
 
 
+# Enum tokens the generic resolution can leave as text although the game expects a
+# number (values taken from comparison with editor-built rules files).
+# Key: (enclosing field 4CC, field 4CC).
+NUMERIC_ENUMS: dict[tuple[str, str], dict[str, int]] = {
+    ("accm", "type"): {"yellow_cards": 0},
+    ("accm", "sequ"): {"2_3_4": 3},
+    ("dsbi", "stdt"): {"immediate": 0},
+    ("itvm", "type"): {"each_team": 0},
+    ("fles", "type"): {"division": 1, "cup": 2, "super_cup": 5},
+    ("lnrl", "type"): {"expiry_date": 0},
+    ("lnrl", "plty"): {"all_players": 0},
+    ("rdci", "rdcr"): {"x_match_per_red_card": 0},
+    ("rsvl", "type"): {"create_from_comp": 3},
+    ("rsvl", "vers"): {"fm": 5},
+    ("rsvl", "mtdr"): {"day_before": 1},
+    ("sche", "chcl"): {"domestic": 2},
+    ("stgs", "prio"): {"league_low": 2},
+    ("srnd", "prio"): {"league_low": 2, "national_cup_low": 3},
+    ("stgs", "type"): {"league": 1, "cup": 0},
+    ("srnd", "strl"): {"home": 1},
+    ("rnds", "strl"): {"home": 1, "national": 2, "ask_competition": 16},
+    ("stdr", "type"): {"early_preseason": 5, "late_preseason": 4, "start_of_season": 1},
+    ("trwi", "wnty"): {"normal": 1},
+    ("ftac", "type"): {"set_league_fate": 52},
+}
+
+
+def _apply_numeric_enums(node, parent_tag: str) -> None:
+    if isinstance(node, fmf_codec.TlvValue):
+        _apply_numeric_enums(node.value, parent_tag)
+    elif isinstance(node, fmf_codec.TlvRecord):
+        for field in node.fields:
+            numbers = NUMERIC_ENUMS.get((parent_tag, field.tag))
+            if numbers and isinstance(field.value, str) and field.value in numbers:
+                field.wtype, field.value = fmf_codec.WT_INT8, numbers[field.value]
+            else:
+                _apply_numeric_enums(field.value, field.tag)
+    elif isinstance(node, list):
+        for item in node:
+            _apply_numeric_enums(item, parent_tag)
+
+
 class XmlToFmfCompiler:
     def __init__(self, binary_map: dict | None = None):
         self.bmap = binary_map if binary_map is not None else xml_binary_map.build()
@@ -496,6 +538,8 @@ class XmlToFmfCompiler:
                                         fmf_codec.WT_LIST,
                                         [fmf_codec.TlvValue(fmf_codec.WT_STRING, verify_version)],
                                     )
+
+        _apply_numeric_enums(meta, "meta")
 
         dbc_el = root.find("list[@id='db_changes']")
         db_changes: list[fmf_codec.TlvRecord] = []
