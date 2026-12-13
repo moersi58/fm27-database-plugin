@@ -15,28 +15,65 @@
 
 </div>
 
-<p align="center">Build your own Football Manager 27 database extensions and league systems just by describing them to an AI assistant: as a plugin for Claude Code, or as an MCP server for GPT via Codex CLI.</p>
+<p align="center">Explore your Football Manager 27 database and build your own extensions and league systems just by describing them to an AI assistant: as a plugin for Claude Code, or as an MCP server for GPT via Codex CLI.</p>
+
+<p align="center">
+<a href="#-what-you-can-do"><b>Features</b></a> ·
+<a href="#-look-things-up"><b>Look things up</b></a> ·
+<a href="#-get-started"><b>Get started</b></a> ·
+<a href="#-good-to-know"><b>Good to know</b></a>
+</p>
 
 > [!IMPORTANT]
-> **No database changes and no game data included.** Everything is read from your own installation, on your own machine.
+> **No database changes and no game data included.** Everything is read from your own installation, on your own machine. Your game files are never modified.
 
 > [!NOTE]
-> Early version: the newest features have not been fully tested in the game yet.
+> Early version: the newest features, including names, squads and club details, have not been fully tested yet.
 
 ## ✨ What you can do
 
 <table>
 <tr>
+<td width="33%" valign="top" align="center"><h3>🔎<br/>Explore</h3>Players, squads, clubs, stadiums and competitions</td>
 <td width="33%" valign="top" align="center"><h3>✏️<br/>Edit</h3>Rename clubs, stadiums, cities and competitions</td>
 <td width="33%" valign="top" align="center"><h3>🏆<br/>Leagues</h3>Promotion, relegation and cups</td>
-<td width="33%" valign="top" align="center"><h3>🌍<br/>Nations</h3>Move clubs or revive a vanished nation</td>
 </tr>
 <tr>
+<td width="33%" valign="top" align="center"><h3>🌍<br/>Nations</h3>Move clubs or revive a vanished nation</td>
 <td width="33%" valign="top" align="center"><h3>👥<br/>People</h3>Change many at once, e.g. nationality by birthplace</td>
-<td width="33%" valign="top" align="center"><h3>📦<br/>Build</h3>A ready-to-load <code>.fmf</code> file</td>
-<td width="33%" valign="top" align="center"><h3>🩺<br/>Debug</h3>Read the game's error log afterwards</td>
+<td width="33%" valign="top" align="center"><h3>📦<br/>Build</h3>A ready-to-load <code>.fmf</code> file, then read the game's error log</td>
 </tr>
 </table>
+
+## 🔎 Look things up
+
+| | You get |
+|:--|:--|
+| 🧑 **People** | First and last name, date of birth, nationality, birthplace. Search by name, nationality or where someone was born |
+| 👕 **Squads** | All players in a club's teams |
+| 🛡️ **Clubs** | City, stadium, reputation, league |
+| 🏟️ **Stadiums** | City, capacity, seats, expansion and used capacity |
+| 🏆 **Competitions** | Level in the pyramid and reputation |
+
+> 💬 *Show me the squad of club X.*
+>
+> 💬 *Find everyone called Y from nation Z.*
+>
+> 💬 *How big is the stadium of club X, and which league level do they play in?*
+
+**Several database versions installed?** The assistant lists them and asks you which one to read (FM27 versions `2700` and newer). The choice lasts for the session.
+
+<details>
+<summary><b>What cannot be read</b></summary>
+
+<br/>
+
+- Player attributes, positions, contracts and club finances.
+- Whether someone in a squad is on loan.
+- A few people and squad entries that cannot be matched safely. They are counted, not guessed.
+- Editor data files (`.fmf`) and save games: only the base database of your installation is read.
+
+</details>
 
 ## ⚙️ How it works
 
@@ -73,6 +110,9 @@ The steps below are for Claude Code. For GPT see [GPT / Codex CLI](#-gpt--codex-
 >
 > 💬 *I started a career with the file. What does the game log say?*
 
+> [!TIP]
+> **Updating from an older version?** Run `/plugin marketplace update fm27-database-plugin`, restart Claude Code and say “set up the FM27 editor” again. The local index has to be rebuilt.
+
 ## 🤖 GPT / Codex CLI
 
 The tools are a standard MCP server, so they are not tied to Claude. The plugin install above is for Claude Code only; with OpenAI's Codex CLI you add the server yourself. Not tested with Codex yet.
@@ -99,8 +139,10 @@ Tell it to read `skills/fm27-editor/SKILL.md` and `recipes.md` from that folder 
 ## 🧭 Good to know
 
 - New nations and new people cannot be created.
+- The first people or squad question takes about a minute while a local cache is built.
 - The people search can miss some.
 - Regional divisions only come with a promotion playoff.
+- After a game or plugin update, run the setup again.
 
 ## 📚 More
 
