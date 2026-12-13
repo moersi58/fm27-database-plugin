@@ -644,6 +644,34 @@ def club_squad(club_dbid: int) -> dict:
 
 
 @register_tool(
+    "player_details",
+    "What the base database holds about one person (dbid from people_find or "
+    "club_squad): abilities, reputations, positions, attributes, personality, height, "
+    "body type and club contract, with names usable in a db_build_fmf update. An "
+    "attribute or position of 0 is not set and is filled by the game. Values changed by "
+    "editor data files or a save game are not included.",
+    {"type": "object", "properties": {"dbid": {"type": "integer"}}, "required": ["dbid"]})
+def player_details(dbid: int) -> dict:
+    import db_index
+    import db_schema
+    import people_changes
+    import people_index
+
+    person = people_index.details(int(dbid))
+    if person is None:
+        return {"ok": False, "error": f"person DBID {dbid} not found"}
+    labels = people_changes.fields_for(db_schema.build(), people_changes.PLAYER)
+    for key in ("attributes", "personality"):
+        if key in person:
+            person[key] = {labels[code][1].get("label", code): value
+                           for code, value in person[key].items() if code in labels}
+    for contract in person["contracts"]:
+        club = db_index.club_of_team(contract["team_dbid"])
+        contract["club_dbid"], contract["club"] = (club["dbid"], club["name"]) if club else (None, None)
+    return {"ok": True, **person}
+
+
+@register_tool(
     "db_free_ids",
     "Choose DBIDs that no base-database row uses: read-only and deterministic, so "
     "asking twice for the same count returns the same ids and nothing is reserved "

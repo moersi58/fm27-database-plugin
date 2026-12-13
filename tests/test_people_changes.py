@@ -57,7 +57,7 @@ class TestPeopleChanges(unittest.TestCase):
         self.assertEqual(created.get("duni").value, (dbid, uid >> 32))
         self.assertGreaterEqual(dbid, 2_000_000_000)
 
-        for code, number in (("Pace", 20), ("Pamc", 15), ("PDac", 15), ("PDmv", -3), ("Pwes", 74), ("Ptyp", 2)):
+        for code, number in (("Pace", 20), ("Pamc", 15), ("PDac", "15"), ("PDmv", "-3"), ("Pwes", 74), ("Ptyp", 2)):
             self.assertEqual(self._value(records, code), number, code)
         self.assertEqual(self._value(records, "Pnti").get("Nnat").value, (20, 20))
         self.assertEqual(self._value(records, "Pdob"), struct.pack("<I", (2008 << 17) | (64 << 8)))
@@ -70,7 +70,7 @@ class TestPeopleChanges(unittest.TestCase):
     def test_staff_uses_the_non_player_columns(self):
         records, _, _ = self._changes(STAFF)
         self.assertEqual(self._value(records, "ADDR").get("dcty").value, "\x00\x00\x00\x01")
-        self.assertEqual(self._value(records, "NDde"), 12)
+        self.assertEqual(self._value(records, "NDde"), 12)  # staff columns are numbers
         self.assertEqual(self._value(records, "Ncra"), 110)
 
     def test_list_rows_carry_the_state_of_the_row(self):
@@ -111,6 +111,12 @@ class TestPeopleChanges(unittest.TestCase):
         for spec, message in cases:
             with self.subTest(message), self.assertRaisesRegex(ValueError, message):
                 self._compiler().compile_xml([spec])
+
+    def test_pace_is_the_attribute_and_st_the_position(self):
+        records, _, _ = self._changes({"table": "player", "mode": "update", "dbid": 7, "rdui": 9,
+                                       "positions": {"st": 20}, "attributes": {"Pace": 14}})
+        self.assertEqual(self._value(records, "Pace"), 20)
+        self.assertEqual(self._value(records, "PDpc"), "14")
 
     def test_person_fields(self):
         overview = registry.get_handler("person_fields")("player")

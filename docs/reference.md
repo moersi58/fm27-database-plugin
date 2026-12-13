@@ -196,7 +196,7 @@ Override any path via environment variables:
 |---|---|
 | Environment & sync | `game_folder`, `env_status`, `list_editor_data`, `sync_to_game`, `rebase_xml`, `compile_runbook` |
 | Base DB lookup | `db_version`, `db_lookup` (supports `division_dbid` filter), `club_squad`, `db_free_ids`, `db_compile_changes`, `pack_preflight_country` |
-| Database extensions | `db_build_fmf` (entity specs straight to `.fmf`), `person_fields` (columns of players, staff, officials, agents), `people_find` (by name, nationality and birthplace, heuristic), `media_find` (media and journalists of a `.fmf`), `game_log_check` |
+| Database extensions | `db_build_fmf` (entity specs straight to `.fmf`), `person_fields` (columns of players, staff, officials, agents), `player_details` (current values of a player), `people_find` (by name, nationality and birthplace, heuristic), `media_find` (media and journalists of a `.fmf`), `game_log_check` |
 | Schema | `schema_find`, `schema_node`, `schema_tree` |
 | Declarative build & `.fmf` | `pyramid_compile` (with L2.5 checks), `compile_fmf`, `fmf_inspect` (cbd `rlgr`, `PLgn`, `meta_verf`, `fles_count`, `fles_comps`), `pack_preflight_packs`, `pack_merge`, `europe_bundle` |
 | Surgical XML editing | `data_get`, `data_set`, `plan_verify`, `plan_apply`, `plan_revert`, `applied_plans` |
@@ -233,8 +233,10 @@ given is written. The result carries `notes`, for example about usual values lef
 - `weight` (kg, `Pwes`) is not in the editor's schema but written by published updates.
 - List rows follow the shape found in real files for the lists named in `recipes.md`; other lists
   are written in a generic shape and reported in `notes`.
-- Not verified: loading created people in the game. Not possible: reading attributes, positions or
-  contracts of existing people, and removing people from the base database.
+- A preferred move, a second nation, a squad number, the potential and attributes written by the
+  plugin are identical to what the editor writes for the same change.
+- Not verified: loading created people in the game. Not possible: removing people from the base
+  database.
 
 ### Media and journalists
 
@@ -283,14 +285,20 @@ left empty.
 | Stadium | capacity, seating, expansion and used capacity | `server_db.dat` `table_21` |
 | Competition | level (1 = top tier), reputation (0-10000) | `client_db.dat` `table_25` |
 | Squad | players of each team of a club | `server_db.dat` `table_24` |
-| Person | names, birth date, nationality, birth city | `people_db.dat`, names from `client_db.dat` |
+| Person | names, birth date, nationality, birth city, personality | `people_db.dat`, names from `client_db.dat` |
+| Player | abilities, reputations, positions, attributes, height, body type | `people_db.dat` |
+| Contract | club team, weekly wage, joined, signed, expiry, squad number | `people_db.dat`, teams from `server_db.dat` |
 
 **Limits.** People are read by their primary nationality. A few records carry no readable id or no
 unambiguous person index and are missing from results (`skipped_without_id`, `unresolved`). Whether a
 squad entry is a loan or a permanent contract is not read. Reputation values are raw database values.
-Player abilities, contracts, positions and club finances are not read.
+Staff attributes, contract clauses, preferred moves, injuries, history lists and club finances are
+not read. The player and contract offsets were established by comparing one player with the editor's
+screens and checked for plausibility across the database; contracts of loaned players are not
+verified.
 
-The people cache (`people_index.sqlite`) is built on the first `people_find` or `club_squad` call and
+The people cache (`people_index.sqlite`) is built on the first `people_find`, `club_squad` or
+`player_details` call (a few minutes) and
 rebuilt when the database files change.
 
 ## Validation Layers (What Each Gate Certifies)

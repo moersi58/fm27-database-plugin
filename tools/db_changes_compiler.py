@@ -494,7 +494,9 @@ class DbChangesCompiler:
                 raise ValueError(f"{code} value {iv} < min {lo}")
             if hi is not None and iv > hi:
                 raise ValueError(f"{code} value {iv} > max {hi}")
-            return f'{indent}<integer id="{tag_name}" value="{iv}"/>'
+            # the editor writes player attributes as text
+            element = "string" if ftype == "attribute" else "integer"
+            return f'{indent}<{element} id="{tag_name}" value="{iv}"/>'
 
         if ftype in ("float", "real"):
             fv = float(val)

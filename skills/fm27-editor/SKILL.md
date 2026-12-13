@@ -47,9 +47,10 @@ installed base database is read; editor data files (`.fmf`) and save games are n
     db_lookup("comp", "<name>")             level (1 = top tier, empty for cups), reputation (0-10000)
     club_squad(club_dbid)                   players in the club's teams, with names and birth dates
     people_find(name="<words>")             people by name, optionally with nation_dbid
+    player_details(dbid)                    abilities, positions, attributes, personality, contract
 
 Empty values mean the tool could not read them safely; do not guess them. The first `club_squad` or
-`people_find` call builds a local people cache and takes about a minute. These reputation numbers are
+`people_find` call builds a local people cache and takes a few minutes. These reputation numbers are
 the raw database values; check the column's range with `schema_find` before writing one back.
 
 ## Autonomous Authoring Loop (Declarative Pyramids)
@@ -90,8 +91,8 @@ Changes to many people (for example a new nationality by birthplace):
 people can be missing.
 
 Players and staff can be created and changed (see [recipes.md](recipes.md)). Only what you pass is
-written, so take every value from the user or ask; pass on the `notes` of the result. The current
-attributes, positions and contract of an existing person cannot be read: a change sets new values.
+written, so take every value from the user or ask; pass on the `notes` of the result. Read a
+player's current values with `player_details` before changing them relative to what they are.
 
 Do not start tests or checks on your own; the user decides when to load the file in the game.
 

@@ -755,6 +755,16 @@ def squad_rows(club_dbid: int, index_path: Path | None = None) -> list[tuple[int
         conn.close()
 
 
+def club_of_team(team_dbid: int, index_path: Path | None = None) -> dict | None:
+    """The club a team belongs to, from the squad lists."""
+    conn = _connect(index_path)
+    try:
+        row = conn.execute("SELECT club_dbid FROM squads WHERE team_dbid = ? LIMIT 1", (int(team_dbid),)).fetchone()
+    finally:
+        conn.close()
+    return get_by_dbid("club", row[0], index_path) if row else None
+
+
 def bounds(index_path: Path | None = None) -> list[dict]:
     conn = _connect(index_path)
     try:

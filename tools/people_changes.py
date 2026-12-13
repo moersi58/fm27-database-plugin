@@ -126,14 +126,15 @@ def fields_for(schema: dict, person_type: int | None) -> dict[str, tuple[str, di
 
 def resolve_field(fields: dict, person_type: int | None, key: str) -> str:
     """Four-character code of a code, alias or editor label."""
-    if key in fields:
-        return key
     slug = _slug(key)
+    matches = [c for c, (_, meta) in fields.items()
+               if _slug(meta.get("label", "")) == slug and not meta.get("is_read_only")]
+    if key in fields:
+        # "Pace" is the striker's code and the label of the pace attribute: the label wins
+        return matches[0] if key == "Pace" and len(matches) == 1 else key
     code = ALIASES.get(slug) or TYPE_ALIASES.get(person_type, {}).get(slug)
     if code in fields:
         return code
-    matches = [c for c, (_, meta) in fields.items()
-               if _slug(meta.get("label", "")) == slug and not meta.get("is_read_only")]
     if len(matches) == 1:
         return matches[0]
     if not matches:

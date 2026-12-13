@@ -38,9 +38,12 @@ miss people.
      "date_of_birth": "<yyyy-mm-dd>", "nation": "<nation>", "club": <club dbid>, "job": <number>}}
 
 To change someone, use `"mode": "update"` with `dbid` and `rdui` from `people_find`.
+`player_details(dbid)` returns the player's current values under names an update accepts, for
+example to raise one attribute by two points. An attribute or position of 0 is not set in the
+database; the game fills it.
 
 - `person_fields(person_type, query)` lists every column with its range and allowed values.
-- Positions: `gk dl dc dr wbl wbr dm ml mc mr aml amc amr st`.
+- Positions: `gk dl dc dr wbl wbr dm ml mc mr aml amc amr st`. `Pace` means the attribute.
 - Attributes that are left out are filled by the game. A negative value is one of the editor's random
   ranges; `potential_ability` -10 to -1 (and in between, like -85) likewise.
 - Lists take rows: `second_nations`, `languages`, `playing_history`, `non_playing_history`,
