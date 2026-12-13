@@ -38,9 +38,9 @@ miss people.
      "date_of_birth": "<yyyy-mm-dd>", "nation": "<nation>", "club": <club dbid>, "job": <number>}}
 
 To change someone, use `"mode": "update"` with `dbid` and `rdui` from `people_find`.
-`player_details(dbid)` returns the player's current values under names an update accepts, for
-example to raise one attribute by two points. An attribute or position of 0 is not set in the
-database; the game fills it.
+`player_details(dbid)` returns the current values of a player or staff member under names an update
+accepts, for example to raise one attribute by two points. An attribute or position of 0 is not set
+in the database; the game fills it.
 
 - `person_fields(person_type, query)` lists every column with its range and allowed values.
 - Positions: `gk dl dc dr wbl wbr dm ml mc mr aml amc amr st`. `Pace` means the attribute.

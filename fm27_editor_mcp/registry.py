@@ -646,8 +646,9 @@ def club_squad(club_dbid: int) -> dict:
 @register_tool(
     "player_details",
     "What the base database holds about one person (dbid from people_find or "
-    "club_squad): abilities, reputations, positions, attributes, personality, height, "
-    "body type and club contract, with names usable in a db_build_fmf update. An "
+    "club_squad): abilities, reputations, attributes, personality, height and club "
+    "contract, job preferences, plus positions and body type for players, with names usable in a "
+    "db_build_fmf update (player or staff entity). An "
     "attribute or position of 0 is not set and is filled by the game. Values changed by "
     "editor data files or a save game are not included.",
     {"type": "object", "properties": {"dbid": {"type": "integer"}}, "required": ["dbid"]})
@@ -660,8 +661,9 @@ def player_details(dbid: int) -> dict:
     person = people_index.details(int(dbid))
     if person is None:
         return {"ok": False, "error": f"person DBID {dbid} not found"}
-    labels = people_changes.fields_for(db_schema.build(), people_changes.PLAYER)
-    for key in ("attributes", "personality"):
+    kind = people_changes.PLAYER if person["is_player"] else people_changes.NON_PLAYER
+    labels = people_changes.fields_for(db_schema.build(), kind)
+    for key in ("attributes", "personality", "job_preferences"):
         if key in person:
             person[key] = {labels[code][1].get("label", code): value
                            for code, value in person[key].items() if code in labels}

@@ -33,7 +33,7 @@ _SCAN_BEFORE = 700
 _MAX_NAME = 200
 _MAX_NAME_MATCHES = 5000
 _NAME_KEYS = ("name", "first_name", "last_name", "common_name", "full_name")
-_CACHE_VERSION = 3
+_CACHE_VERSION = 5
 _FOLD = str.maketrans({"đ": "d", "ø": "o", "ł": "l", "ß": "ss", "æ": "ae", "œ": "oe", "ı": "i", "þ": "th", "’": "'"})
 # [u32 person index][u32 dbid][u32 rdui == dbid]
 _IDENTITY = re.compile(rb"(..[\x00-\x0f]\x00)(....)\2", re.DOTALL)
@@ -183,10 +183,11 @@ def _squad_teams(base: Path) -> dict[int, set[int]]:
         conn.close()
 
 
-def _details(data: bytes, start: int, index: int, teams: set[int]) -> tuple:
+def _details(data: bytes, start: int, index: int, teams: set[int], full_name: str) -> tuple:
     contracts = people_details.contracts(data, start, index, teams) if teams else []
     return (people_details.player_block(data, start, index), people_details.personality(data, start),
-            json.dumps(contracts) if contracts else None)
+            json.dumps(contracts) if contracts else None, people_details.staff_block(data, start, index),
+            people_details.job_preferences(data, start, full_name))
 
 
 def _rows(base: Path, nations: list[dict], cities: list[dict]):
@@ -213,8 +214,9 @@ def _rows(base: Path, nations: list[dict], cities: list[dict]):
             city["name"] if city else None,
             _fold(names.get("name", "")),
             _fold(search),
-            *(_details(data, start, identity[0], squads.get(identity[0], set()))
-              if identity else (None, None, None)),
+            *(_details(data, start, identity[0], squads.get(identity[0], set()),
+                       names.get("full_name", ""))
+              if identity else (None, None, None, None, None)),
         )
 
 
@@ -240,8 +242,8 @@ def build(*, db_dir: Path | None = None, out_path: Path | None = None) -> Path:
         conn.execute("CREATE TABLE index_source (identity TEXT NOT NULL)")
         conn.execute(f"CREATE TABLE people (person_index INTEGER, dbid INTEGER, {', '.join(_NAME_KEYS)}, "
                      "birth_date TEXT, nation_dbid INTEGER, nation TEXT, birth_city_dbid INTEGER, "
-                     "birth_city TEXT, sort_name TEXT, search TEXT, block BLOB, personality BLOB, contracts TEXT)")
-        conn.executemany(f"INSERT INTO people VALUES ({','.join('?' * 17)})", _rows(base, nations, cities))
+                     "birth_city TEXT, sort_name TEXT, search TEXT, block BLOB, personality BLOB, contracts TEXT, staff BLOB, jobs BLOB)")
+        conn.executemany(f"INSERT INTO people VALUES ({','.join('?' * 19)})", _rows(base, nations, cities))
         conn.execute("CREATE INDEX idx_people_index ON people(person_index)")
         conn.execute("CREATE INDEX idx_people_nation ON people(nation_dbid)")
         conn.execute("INSERT INTO index_source VALUES (?)", (source,))
@@ -277,6 +279,10 @@ def details(dbid: int, *, db_dir: Path | None = None, index_path: Path | None = 
     result = _person(row)
     result.update(people_details.decode(row["block"], row["personality"]))
     result["is_player"] = row["block"] is not None
+    result["is_staff"] = row["staff"] is not None
+    if row["block"] is None:
+        result.update(people_details.decode_staff(row["staff"]))
+    result.update(people_details.decode_jobs(row["jobs"]))
     result["contracts"] = json.loads(row["contracts"]) if row["contracts"] else []
     return result
 

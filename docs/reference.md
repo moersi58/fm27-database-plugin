@@ -196,7 +196,7 @@ Override any path via environment variables:
 |---|---|
 | Environment & sync | `game_folder`, `env_status`, `list_editor_data`, `sync_to_game`, `rebase_xml`, `compile_runbook` |
 | Base DB lookup | `db_version`, `db_lookup` (supports `division_dbid` filter), `club_squad`, `db_free_ids`, `db_compile_changes`, `pack_preflight_country` |
-| Database extensions | `db_build_fmf` (entity specs straight to `.fmf`), `person_fields` (columns of players, staff, officials, agents), `player_details` (current values of a player), `people_find` (by name, nationality and birthplace, heuristic), `media_find` (media and journalists of a `.fmf`), `game_log_check` |
+| Database extensions | `db_build_fmf` (entity specs straight to `.fmf`), `person_fields` (columns of players, staff, officials, agents), `player_details` (current values of a player or staff member), `people_find` (by name, nationality and birthplace, heuristic), `media_find` (media and journalists of a `.fmf`), `game_log_check` |
 | Schema | `schema_find`, `schema_node`, `schema_tree` |
 | Declarative build & `.fmf` | `pyramid_compile` (with L2.5 checks), `compile_fmf`, `fmf_inspect` (cbd `rlgr`, `PLgn`, `meta_verf`, `fles_count`, `fles_comps`), `pack_preflight_packs`, `pack_merge`, `europe_bundle` |
 | Surgical XML editing | `data_get`, `data_set`, `plan_verify`, `plan_apply`, `plan_revert`, `applied_plans` |
@@ -292,8 +292,9 @@ left empty.
 **Limits.** People are read by their primary nationality. A few records carry no readable id or no
 unambiguous person index and are missing from results (`skipped_without_id`, `unresolved`). Whether a
 squad entry is a loan or a permanent contract is not read. Reputation values are raw database values.
-Staff attributes, contract clauses, preferred moves, injuries, history lists and club finances are
-not read. The player and contract offsets were established by comparing one player with the editor's
+For staff, abilities, reputations, attributes, height and job preferences are read; tactics, coaching
+style and tendencies are not. Contract clauses, preferred moves, injuries, history lists and club
+finances are not read. The offsets were established by comparing single records with the editor's
 screens and checked for plausibility across the database; contracts of loaned players are not
 verified.
 

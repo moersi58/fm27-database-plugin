@@ -47,7 +47,7 @@ installed base database is read; editor data files (`.fmf`) and save games are n
     db_lookup("comp", "<name>")             level (1 = top tier, empty for cups), reputation (0-10000)
     club_squad(club_dbid)                   players in the club's teams, with names and birth dates
     people_find(name="<words>")             people by name, optionally with nation_dbid
-    player_details(dbid)                    abilities, positions, attributes, personality, contract
+    player_details(dbid)                    players and staff: abilities, attributes, contract
 
 Empty values mean the tool could not read them safely; do not guess them. The first `club_squad` or
 `people_find` call builds a local people cache and takes a few minutes. These reputation numbers are

@@ -59,6 +59,27 @@ class TestPeopleDetails(unittest.TestCase):
             "contract_signed": "2025-04-11", "contract_expires": "2028-06-30", "squad_number": 31}])
         self.assertEqual(details.contracts(data, start, INDEX, {1}), [])
 
+    def test_staff_values(self):
+        block = bytearray(details._STAFF_SIZE)
+        struct.pack_into("<4Hh", block, 0, 120, 125, 60, 130, 140)
+        block[20], block[71], block[110] = 15, 14, 180
+        head = struct.pack("<IBH", INDEX, 1, 2) + bytes(14) + bytes(block)
+        data = head + struct.pack("<II", 145, 771)
+        values = details.decode_staff(details.staff_block(data, len(head), INDEX))
+        self.assertEqual((values["current_ability"], values["potential_ability"], values["height"]), (130, 140, 180))
+        self.assertEqual((values["home_reputation"], values["current_reputation"]), (120, 125))
+        self.assertEqual((values["attributes"]["NDat"], values["attributes"]["NDsp"]), (15, 14))
+        self.assertIsNone(details.player_block(data, len(head), INDEX))
+
+    def test_job_preferences(self):
+        name = "Ada Lovelace".encode("utf-8")
+        head = (b"\x01" + bytes((0, 8, 0, 0, 0, 20)) + bytes(62) + struct.pack("<I", len(name)) + name
+                + _date(1971, 18) + bytes(10))
+        data = head + struct.pack("<II", 145, 771)
+        jobs = details.decode_jobs(details.job_preferences(data, len(head), "Ada Lovelace"))
+        self.assertEqual((jobs["job_preferences"]["PPam"], jobs["job_preferences"]["PPgk"]), (8, 20))
+        self.assertIsNone(details.job_preferences(data, len(head), "Ada"))
+
     def test_non_player_has_no_block(self):
         data, start = _record()
         self.assertIsNone(details.player_block(data, start, INDEX + 1))

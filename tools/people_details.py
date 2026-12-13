@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Player values and club contract inside a people_db.dat record.
+"""Player values, staff values and club contract inside a people_db.dat record.
 
 The offsets were found by comparing one record with the values the FM27 Editor shows
 for that player. Both parts start with the record's person index:
@@ -9,6 +9,13 @@ for that player. Both parts start with the record's person index:
                   +134 [u8 body type]
     contract      -43 [date expiry] -24 [date signed] -17 [u8 squad number]
                   0 [u32 index][u32 ?][u32 team dbid][u32 weekly wage]
+
+    staff part    [u32 index][u8 type 1][u16 n] n*7 bytes, then from there on: [u16 home, current,
+                  world reputation][u16 ability][i16 potential] ... +20 52 attributes
+                  ... +110 [u8 height]
+
+    job part      job preferences (0-20), 19 bytes of which the first 15 are used, behind a byte 1, a fixed 68 bytes
+                  before the full name ([u32 length][utf-8]) that precedes the birth date
 
 The eight personality values follow the nationality of the person. A 0 means the
 value is not set in the database and the game fills it.
@@ -30,6 +37,17 @@ ATTRIBUTES = (
     "PDtp", "PDac", "PDfk", "PDst", "PDsm", "PDpc", "PDjm", "PDld", "PDdt", "PDbl", "PDbr",
     "PDcy", "PDag", "PDal", "PDim", "PDij", "PDvt", "PDnf", "PDde", "PDcp", "PDcc")
 PERSONALITY = ("Pada", "Pamb", "Ploy", "Ppre", "Ppro", "Pspo", "Ptem", "Pcvy")
+# The editor's list "all attributes", in its order; None is a slot without a verified code.
+STAFF_ATTRIBUTES = (
+    "NDat", "NDbs", None, "NDdi", "NDld", None, "NDin", None, None, "NDpt", "NDpr", "NDrs",
+    "NDwy", "NDde", "NDbp", "NDmg", None, None, None, "NDdp", None, "NDfx", "NDht", "NDsr",
+    "NDto", "NDwd", None, "NDgs", "NDja", "NDjp", "NDmm", "NDmo", "NDph", "NDtk", "NDca",
+    "NDdf", "NDfi", "NDmn", "NDth", "NDtc", "NDda", None, None, "NDvr", "NDjd", None, None,
+    "NDim", "NDec", "NNeg", "NDjs", "NDsp")
+_STAFF_SIZE = 111
+# Stored order of the job preferences (the editor shows them in another one).
+JOB_PREFERENCES = ("PPmn", "PPam", "PPco", "PPph", "PPsc", "PPgk", "PPfc", "PPch", "PPdf", "PPhy",
+                   "PPpd", "PPtd", "PPda", "PPss", "PPpc")
 BODY_TYPES = {1: "ectomorph", 2: "ecto-mesomorph", 3: "mesomorph", 4: "meso-endomorph",
               5: "endomorph"}
 _NO_DATE_YEAR = 1900
@@ -64,6 +82,57 @@ def player_block(data: bytes, start: int, index: int) -> bytes | None:
                 and max(block[31:100]) <= 20):
             return block
     return None
+
+
+def staff_block(data: bytes, start: int, index: int) -> bytes | None:
+    """The staff part of the record from its reputation on, or None for people without one."""
+    for position in _occurrences(data, start, index):
+        if data[position + 4] != 1:
+            continue
+        (entries,) = struct.unpack_from("<H", data, position + 5)
+        first = position + 7 + 7 * entries
+        block = data[first:first + _STAFF_SIZE]
+        if entries > 64 or len(block) < _STAFF_SIZE or first + _STAFF_SIZE > start:
+            continue
+        home, current, world, ability, potential = struct.unpack_from("<4Hh", block, 0)
+        if (max(home, current, world, ability) <= 200 and -100 <= potential <= 200
+                and max(block[20:20 + len(STAFF_ATTRIBUTES)]) <= 20):
+            return block
+    return None
+
+
+def decode_staff(block: bytes | None) -> dict:
+    """Stored bytes to values keyed like a db_build_fmf staff entity."""
+    if not block:
+        return {}
+    home, current, world, ability, potential = struct.unpack_from("<4Hh", block, 0)
+    height = block[110]
+    return {
+        "current_ability": ability,
+        "potential_ability": potential,
+        "current_reputation": current,
+        "home_reputation": home,
+        "world_reputation": world,
+        "height": height if 100 <= height <= 230 else None,
+        "attributes": {code: value for code, value in zip(STAFF_ATTRIBUTES, block[20:72]) if code},
+    }
+
+
+def job_preferences(data: bytes, start: int, full_name: str) -> bytes | None:
+    """The stored job preferences; `full_name` as the record holds it, empty if it has none."""
+    length = len(full_name.encode("utf-8"))
+    name_at = start - 18 - length  # the birth date is 14 bytes before the nationality
+    first = name_at - 68
+    if first < 1 or struct.unpack_from("<I", data, name_at)[0] != length or data[first - 1] != 1:
+        return None
+    values = data[first:first + len(JOB_PREFERENCES)]
+    return values if max(values) <= 20 else None
+
+
+def decode_jobs(values: bytes | None) -> dict:
+    if not values:
+        return {}
+    return {"job_preferences": dict(zip(JOB_PREFERENCES, values))}
 
 
 def personality(data: bytes, start: int) -> bytes | None:

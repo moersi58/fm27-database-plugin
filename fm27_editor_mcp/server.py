@@ -18,7 +18,7 @@ from . import paths as _paths
 from .registry import env_status, get_all_tools, get_handler
 
 PROTOCOL_VERSION = "2024-11-05"
-SERVER_INFO = {"name": "fm27-editor", "version": "0.7.1"}
+SERVER_INFO = {"name": "fm27-editor", "version": "0.7.2"}
 
 
 def handle(msg):
