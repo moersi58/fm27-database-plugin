@@ -1,7 +1,7 @@
 {
   "name": "fm27-database-plugin",
   "version": "0.7.1",
-  "description": "Build your own Football Manager 27 database extensions and leagues by describing them to an AI assistant.",
+  "description": "Toolbox for your own Football Manager 27 extensions: players and staff, clubs, leagues, nations and media, built by describing them to an AI assistant.",
   "author": {
     "name": "fm27-editor-mcp"
   },

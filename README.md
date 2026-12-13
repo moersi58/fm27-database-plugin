@@ -15,67 +15,48 @@
 
 </div>
 
-<p align="center">Explore your Football Manager 27 database and build your own extensions and league systems just by describing them to an AI assistant: as a plugin for Claude Code, or as an MCP server for GPT via Codex CLI.</p>
+<h3 align="center">Your ideas. Your football world. The AI knows the craft.</h3>
+
+<p align="center">A toolbox for <b>Football Manager 27</b>: describe in plain language what you want to build and get a ready-to-load <code>.fmf</code> file.<br/>The plugin knows <b>how</b> things are done. <b>What</b> you make is up to you.</p>
 
 <p align="center">
-<a href="#-what-you-can-do"><b>Features</b></a> ·
-<a href="#-look-things-up"><b>Look things up</b></a> ·
+<a href="#-the-toolbox"><b>Toolbox</b></a> ·
+<a href="#-what-it-sounds-like"><b>Examples</b></a> ·
 <a href="#-get-started"><b>Get started</b></a> ·
-<a href="#-good-to-know"><b>Good to know</b></a>
+<a href="#-where-things-stand"><b>Where things stand</b></a>
 </p>
 
 > [!IMPORTANT]
-> **No database changes and no game data included.** Everything is read from your own installation, on your own machine. Your game files are never modified.
+> **No ready-made content, no game data.** Everything is read from your own installation, on your own machine. The game's database is never modified.
 
-> [!NOTE]
-> Early version: the newest features, including names, squads and club details, have not been fully tested yet.
-
-## ✨ What you can do
+## 🧰 The toolbox
 
 <table>
 <tr>
-<td width="33%" valign="top" align="center"><h3>🔎<br/>Explore</h3>Players, squads, clubs, stadiums and competitions</td>
-<td width="33%" valign="top" align="center"><h3>✏️<br/>Edit</h3>Rename clubs, stadiums, cities and competitions</td>
-<td width="33%" valign="top" align="center"><h3>🏆<br/>Leagues</h3>Promotion, relegation and cups</td>
+<td width="33%" valign="top" align="center"><h3>👤<br/>Players &amp; staff</h3>Create or change: attributes, positions, contract, potential, history, injuries, relationships</td>
+<td width="33%" valign="top" align="center"><h3>🛡️<br/>Clubs &amp; places</h3>Edit and rename clubs, stadiums, cities and competitions</td>
+<td width="33%" valign="top" align="center"><h3>🏆<br/>Leagues &amp; cups</h3>Your own pyramids with promotion, relegation, regional groups, play-offs, dates</td>
 </tr>
 <tr>
-<td width="33%" valign="top" align="center"><h3>🌍<br/>Nations</h3>Move clubs or revive a vanished nation</td>
-<td width="33%" valign="top" align="center"><h3>👥<br/>People</h3>Change many at once, e.g. nationality by birthplace</td>
-<td width="33%" valign="top" align="center"><h3>📦<br/>Build</h3>A ready-to-load <code>.fmf</code> file, then read the game's error log</td>
+<td width="33%" valign="top" align="center"><h3>🌍<br/>Nations</h3>Move clubs or revive a vanished nation, Europe included</td>
+<td width="33%" valign="top" align="center"><h3>📰<br/>Media</h3>Newspapers, broadcasters, fan media and journalists</td>
+<td width="33%" valign="top" align="center"><h3>📦<br/>Build &amp; check</h3>Create the <code>.fmf</code>, merge files, read conflicts and the error log</td>
 </tr>
 </table>
 
-## 🔎 Look things up
+## 💬 What it sounds like
 
-| | You get |
+| You say | What happens |
 |:--|:--|
-| 🧑 **People** | First and last name, date of birth, nationality, birthplace. Search by name, nationality or where someone was born |
-| 👕 **Squads** | All players in a club's teams |
-| 🛡️ **Clubs** | City, stadium, reputation, league |
-| 🏟️ **Stadiums** | City, capacity, seats, expansion and used capacity |
-| 🏆 **Competitions** | Level in the pyramid and reputation |
-
-> 💬 *Show me the squad of club X.*
->
-> 💬 *Find everyone called Y from nation Z.*
->
-> 💬 *How big is the stadium of club X, and which league level do they play in?*
-
-**Where does your game keep its files?** At the start of every session the assistant asks for the game's user folder, the one that holds `editor data`. It suggests the folders it finds, and you can type another path.
-
-**Several database versions installed?** The assistant lists them and asks you which one to read (FM27 versions `2700` and newer). The choice lasts for the session.
-
-<details>
-<summary><b>What cannot be read</b></summary>
-
-<br/>
-
-- Player attributes, positions, contracts and club finances.
-- Whether someone in a squad is on loan.
-- A few people and squad entries that cannot be matched safely. They are counted, not guessed.
-- Editor data files (`.fmf`) and save games: only the base database of your installation is read.
-
-</details>
+| *Show me the squad of club X.* | All players of its teams, with date of birth and nationality |
+| *How good is player Y, and what does he earn?* | Attributes, positions, ability and contract from your database |
+| *Raise his finishing by two.* | Exactly that change goes into the file |
+| *Create a 17-year-old striker for club X.* | A new player; whatever you leave open, the game fills |
+| *Everyone born in these cities gets the nationality of country X.* | Many people at once |
+| *Four divisions with promotion and relegation, plus a cup.* | A complete league system |
+| *Invent a local newspaper for my town with me.* | A new paper with its journalists |
+| *Merge my two files.* | First the list of conflicts, then your decision |
+| *I started a career with it. Were there errors?* | The game's error log, explained |
 
 ## 🌍 Example: bring a nation back
 
@@ -83,31 +64,7 @@
 
 **[The whole example step by step →](docs/example-nation.md)**
 
-## ✅ What already works
-
-The functions of this tool have already produced a complete file that restores **East Germany**.
-That file is not part of the plugin.
-
-| Built with it | How you could ask |
-|:--|:--|
-| 🌍 Vanished nation revived, with European coefficients | *Revive country X and make it a member in Europe.* |
-| 🏙️ Cities assigned to the country | *Assign all cities in this area to country X.* |
-| 👕 Clubs moved, reserve sides included | *Move these clubs to country X, reserves too.* |
-| 🏆 Four league levels, cup, super cup, reserve league | *Create four divisions with promotion and relegation, a cup and a super cup.* |
-| 📅 Season dates, transfer windows, winter break | *Winter break from mid December to mid February.* |
-| ✏️ Club, stadium and competition renamed | *Rename the stadium of club X.* |
-| 👥 Nationality changed by birthplace | *Everyone born in these cities gets the nationality of country X.* |
-
-*"Built with it" means the file was produced this way. Not every item has been verified over several
-seasons in the game.*
-
-**🧪 New and not yet tried:** people search by name, squads, club and stadium details, the direct way
-from a change to an `.fmf`, reading the error log, creating and changing newspapers, broadcasters,
-fan media and journalists, creating and changing players and staff, reading a player's attributes, positions and contract, regional divisions with direct promotion, and merging several `.fmf` files
-with a list of conflicts.
-
-**⛔ Not in the plugin yet:** looking up media that only exist in the game's own database, and mixing
-direct promotion with a playoff in one regional level.
+The functions of this tool have already produced a complete file that restores **East Germany**: cities, clubs, four league levels, cup, super cup, European coefficients. That file is not part of the plugin.
 
 ## ⚙️ How it works
 
@@ -136,13 +93,9 @@ The steps below are for Claude Code. For GPT see [GPT / Codex CLI](#-gpt--codex-
 
 ### 2️⃣ Restart Claude Code and say **“set up the FM27 editor”**
 
-### 3️⃣ Ask for what you want
+### 3️⃣ Say what you want to build
 
-> 💬 *Rename club X and build it as an .fmf.*
->
-> 💬 *Create a second-tier league for nation X with 16 clubs.*
->
-> 💬 *I started a career with the file. What does the game log say?*
+At the start of every session the assistant asks where your game's user folder is and suggests the folders it finds. With several database versions installed (`2700` and newer) you pick one too.
 
 > [!TIP]
 > **Updating from an older version?** Run `/plugin marketplace update fm27-database-plugin` and restart Claude Code. Local caches rebuild themselves.
@@ -170,13 +123,31 @@ args = ["run", "--project", "C:\\path\\to\\fm27-database-plugin", "fm27-editor-m
 
 Tell it to read `skills/fm27-editor/SKILL.md` and `recipes.md` from that folder first. The ChatGPT app cannot start local servers directly, see the [technical reference](docs/reference.md).
 
-## 🧭 Good to know
+## 🧭 Where things stand
 
-- New nations and new people cannot be created.
-- The first people or squad question takes about a minute while a local cache is built.
-- The people search can miss some.
-- Regional divisions only come with a promotion playoff.
-- At the start of each session the assistant asks where the game's user folder is. The folder set in the game is suggested.
+> [!NOTE]
+> Early version. The newer building blocks (players and staff, media, regional groups with direct promotion, merging) pass automated tests but have not been tried in the game yet. The East Germany file has not been checked over several seasons either.
+
+**Not possible yet**
+
+- Creating new nations.
+- Creating referees and agents (changing works), and removing people from the base database.
+- Looking up media that exist only in the game's database.
+- Mixing direct promotion and a play-off within one regional level.
+
+<details>
+<summary><b>What cannot be read</b></summary>
+
+<br/>
+
+- Staff attributes, contract clauses, preferred moves, injuries, history lists and club finances.
+- Whether someone in a squad is on loan; contracts of loaned players are not verified.
+- A few people and squad entries that cannot be matched safely. They are counted, not guessed.
+- Editor data files (`.fmf`, media aside) and save games: lookups use the base database of your installation.
+
+</details>
+
+The first people or squad question takes a few minutes while a local cache is built.
 
 ## 📚 More
 

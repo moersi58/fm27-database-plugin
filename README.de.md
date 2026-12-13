@@ -15,67 +15,48 @@
 
 </div>
 
-<p align="center">Durchsuche deine Datenbank im <b>Football Manager 27</b> und baue eigene Erweiterungen und Ligasysteme, indem du einer KI einfach beschreibst, was du haben willst: als Plugin für Claude Code oder als MCP-Server für GPT über Codex CLI.</p>
+<h3 align="center">Deine Ideen. Deine Fußballwelt. Die KI kennt das Handwerk.</h3>
+
+<p align="center">Ein Werkzeugkasten für den <b>Football Manager 27</b>: Du beschreibst in normaler Sprache, was du bauen willst, und bekommst eine ladefertige <code>.fmf</code>-Datei.<br/>Das Plugin weiß, <b>wie</b> etwas geht. <b>Was</b> entsteht, bestimmst du.</p>
 
 <p align="center">
-<a href="#-was-du-damit-machen-kannst"><b>Funktionen</b></a> ·
-<a href="#-nachschlagen"><b>Nachschlagen</b></a> ·
+<a href="#-der-werkzeugkasten"><b>Werkzeugkasten</b></a> ·
+<a href="#-so-klingt-das"><b>Beispiele</b></a> ·
 <a href="#-loslegen"><b>Loslegen</b></a> ·
-<a href="#-gut-zu-wissen"><b>Gut zu wissen</b></a>
+<a href="#-stand-der-dinge"><b>Stand der Dinge</b></a>
 </p>
 
 > [!IMPORTANT]
-> **Ohne Datenbankänderungen und ohne Spieldaten.** Alles wird aus deiner eigenen Installation gelesen, auf deinem eigenen Rechner. Deine Spieldateien werden nie verändert.
+> **Keine fertigen Inhalte, keine Spieldaten.** Alles wird aus deiner eigenen Installation gelesen, auf deinem eigenen Rechner. Die Datenbank des Spiels wird nie verändert.
 
-> [!NOTE]
-> Frühe Version: Die neuesten Funktionen, darunter Namen, Kader und Vereinsdetails, sind noch nicht vollständig getestet.
-
-## ✨ Was du damit machen kannst
+## 🧰 Der Werkzeugkasten
 
 <table>
 <tr>
-<td width="33%" valign="top" align="center"><h3>🔎<br/>Erkunden</h3>Spieler, Kader, Vereine, Stadien und Wettbewerbe</td>
-<td width="33%" valign="top" align="center"><h3>✏️<br/>Bearbeiten</h3>Vereine, Stadien, Städte und Wettbewerbe umbenennen</td>
-<td width="33%" valign="top" align="center"><h3>🏆<br/>Ligen</h3>Auf- und Abstieg und Pokale</td>
+<td width="33%" valign="top" align="center"><h3>👤<br/>Spieler &amp; Personal</h3>Neu anlegen oder ändern: Attribute, Positionen, Vertrag, Potenzial, Laufbahn, Verletzungen, Beziehungen</td>
+<td width="33%" valign="top" align="center"><h3>🛡️<br/>Vereine &amp; Orte</h3>Vereine, Stadien, Städte und Wettbewerbe bearbeiten und umbenennen</td>
+<td width="33%" valign="top" align="center"><h3>🏆<br/>Ligen &amp; Pokale</h3>Eigene Pyramiden mit Auf- und Abstieg, Regionalstaffeln, Playoffs, Terminen</td>
 </tr>
 <tr>
-<td width="33%" valign="top" align="center"><h3>🌍<br/>Nationen</h3>Vereine verschieben oder eine erloschene Nation wiederbeleben</td>
-<td width="33%" valign="top" align="center"><h3>👥<br/>Personen</h3>Viele auf einmal ändern, z. B. Nationalität nach Geburtsort</td>
-<td width="33%" valign="top" align="center"><h3>📦<br/>Bauen</h3>Eine ladefertige <code>.fmf</code>-Datei, danach das Fehlerprotokoll auswerten</td>
+<td width="33%" valign="top" align="center"><h3>🌍<br/>Nationen</h3>Vereine umziehen oder eine erloschene Nation wiederbeleben, samt Europa</td>
+<td width="33%" valign="top" align="center"><h3>📰<br/>Medien</h3>Zeitungen, Sender, Fanmedien und Journalisten</td>
+<td width="33%" valign="top" align="center"><h3>📦<br/>Bauen &amp; Prüfen</h3><code>.fmf</code> erzeugen, Dateien zusammenführen, Konflikte und Fehlerprotokoll lesen</td>
 </tr>
 </table>
 
-## 🔎 Nachschlagen
+## 💬 So klingt das
 
-| | Das bekommst du |
+| Du sagst | Das passiert |
 |:--|:--|
-| 🧑 **Personen** | Vor- und Nachname, Geburtsdatum, Nationalität, Geburtsort. Suche nach Name, Nationalität oder Geburtsort |
-| 👕 **Kader** | Alle Spieler in den Teams eines Vereins |
-| 🛡️ **Vereine** | Stadt, Stadion, Reputation, Liga |
-| 🏟️ **Stadien** | Stadt, Kapazität, Sitzplätze, Ausbau- und genutzte Kapazität |
-| 🏆 **Wettbewerbe** | Ebene in der Ligapyramide und Reputation |
-
-> 💬 *Zeig mir den Kader von Verein X.*
->
-> 💬 *Finde alle mit dem Namen Y aus Land Z.*
->
-> 💬 *Wie groß ist das Stadion von Verein X, und auf welcher Ligaebene spielt er?*
-
-**Wo legt dein Spiel seine Dateien ab?** Zu Beginn jeder Sitzung fragt die KI nach dem Benutzerordner des Spiels, in dem `editor data` liegt. Sie schlägt die gefundenen Ordner vor, du kannst auch einen anderen Pfad eingeben.
-
-**Mehrere Datenbankversionen installiert?** Die KI schlägt sie dir zur Auswahl vor und fragt, welche sie lesen soll (FM27-Versionen ab `2700`). Die Wahl gilt für die laufende Sitzung.
-
-<details>
-<summary><b>Was nicht gelesen werden kann</b></summary>
-
-<br/>
-
-- Spielerattribute, Positionen, Verträge und Vereinsfinanzen.
-- Ob jemand im Kader nur ausgeliehen ist.
-- Einzelne Personen und Kadereinträge, die sich nicht sicher zuordnen lassen. Sie werden gezählt, nicht geraten.
-- Editor-Dateien (`.fmf`) und Spielstände: Gelesen wird nur die Basisdatenbank deiner Installation.
-
-</details>
+| *Zeig mir den Kader von Verein X.* | Alle Spieler der Teams, mit Geburtsdatum und Nationalität |
+| *Wie gut ist Spieler Y, und was verdient er?* | Attribute, Positionen, Fähigkeit und Vertrag aus deiner Datenbank |
+| *Heb seinen Abschluss um zwei Punkte an.* | Genau diese Änderung landet in der Datei |
+| *Leg einen 17-jährigen Stürmer für Verein X an.* | Neuer Spieler; was du offen lässt, füllt das Spiel |
+| *Alle aus diesen Städten bekommen die Nationalität von Land X.* | Viele Personen auf einmal |
+| *Vier Ligen mit Auf- und Abstieg, dazu ein Pokal.* | Komplettes Ligasystem |
+| *Erfinde mit mir eine Regionalzeitung für meine Stadt.* | Neue Zeitung samt Journalisten |
+| *Führe meine beiden Dateien zusammen.* | Erst die Konfliktliste, dann deine Entscheidung |
+| *Ich habe damit eine Karriere gestartet. Gab es Fehler?* | Auswertung des Fehlerprotokolls |
 
 ## 🌍 Beispiel: eine Nation wiederherstellen
 
@@ -83,31 +64,7 @@
 
 **[Das ganze Beispiel Schritt für Schritt →](docs/beispiel-nation.md)**
 
-## ✅ Was bereits geht
-
-Mit den Funktionen dieses Werkzeugs ist schon eine komplette Datei entstanden, die die **DDR**
-wiederherstellt. Sie selbst ist nicht Teil des Plugins.
-
-| Damit gebaut | So könntest du fragen |
-|:--|:--|
-| 🌍 Erloschene Nation wiederbelebt, mit Europa-Koeffizienten | *Belebe Land X wieder und mach es zum Mitglied in Europa.* |
-| 🏙️ Städte dem Land zugeordnet | *Ordne alle Städte in diesem Gebiet Land X zu.* |
-| 👕 Vereine samt zweiten Mannschaften umgezogen | *Verschiebe diese Vereine nach Land X, die Reserven auch.* |
-| 🏆 Vier Ligaebenen, Pokal, Supercup, Reserveliga | *Lege vier Ligen mit Auf- und Abstieg an, dazu Pokal und Supercup.* |
-| 📅 Saisontermine, Transferfenster, Winterpause | *Winterpause von Mitte Dezember bis Mitte Februar.* |
-| ✏️ Verein, Stadion und Wettbewerb umbenannt | *Benenne das Stadion von Verein X um.* |
-| 👥 Nationalität nach Geburtsort geändert | *Alle, die in diesen Städten geboren sind, bekommen die Nationalität von Land X.* |
-
-*„Damit gebaut“ heißt: Die Datei wurde so erzeugt. Nicht jeder Punkt ist über mehrere Spielzeiten
-im Spiel geprüft.*
-
-**🧪 Neu und noch nicht erprobt:** Personensuche nach Namen, Kader, Vereins- und Stadiondetails, der
-direkte Weg von der Änderung zur `.fmf`, die Auswertung des Fehlerprotokolls, Zeitungen, Sender,
-Fanmedien und Journalisten anlegen und ändern, Spieler und Personal anlegen und ändern, Attribute, Positionen und Vertrag eines Spielers lesen, Regionalstaffeln mit direktem Aufstieg und das
-Zusammenführen mehrerer `.fmf`-Dateien mit Konfliktliste.
-
-**⛔ Noch nicht im Plugin:** Medien nachschlagen, die nur in der Datenbank des Spiels stehen, sowie
-direkter Aufstieg und Playoff gemischt in einer Regionalebene.
+Mit den Funktionen dieses Werkzeugs ist schon eine komplette Datei entstanden, die die **DDR** wiederherstellt: Städte, Vereine, vier Ligaebenen, Pokal, Supercup, Europa-Koeffizienten. Sie selbst ist nicht Teil des Plugins.
 
 ## ⚙️ So läuft es ab
 
@@ -136,13 +93,9 @@ Die Schritte hier gelten für Claude Code. Für GPT siehe [GPT / Codex CLI](#-gp
 
 ### 2️⃣ Claude Code neu starten und sagen: **„Richte den FM27 Editor ein“**
 
-### 3️⃣ Sagen, was du haben willst
+### 3️⃣ Sagen, was du bauen willst
 
-> 💬 *Benenne Verein X um und baue eine .fmf daraus.*
->
-> 💬 *Lege für Land X eine zweite Liga mit 16 Vereinen an.*
->
-> 💬 *Ich habe mit der Datei eine Karriere gestartet. Was steht im Fehlerprotokoll?*
+Zu Beginn jeder Sitzung fragt die KI, wo der Benutzerordner deines Spiels liegt, und schlägt die gefundenen Ordner vor. Sind mehrere Datenbankversionen installiert (ab `2700`), wählst du auch diese aus.
 
 > [!TIP]
 > **Du hattest schon eine ältere Version?** `/plugin marketplace update fm27-database-plugin` ausführen und Claude Code neu starten. Die lokalen Zwischenspeicher bauen sich selbst neu auf.
@@ -170,13 +123,31 @@ args = ["run", "--project", "C:\\path\\to\\fm27-database-plugin", "fm27-editor-m
 
 Lass zuerst `skills/fm27-editor/SKILL.md` und `recipes.md` aus diesem Ordner lesen. Die ChatGPT-App kann lokale Server nicht direkt starten, siehe [technische Referenz](docs/reference.md).
 
-## 🧭 Gut zu wissen
+## 🧭 Stand der Dinge
 
-- Neue Nationen und neue Personen können nicht angelegt werden.
-- Die erste Frage nach Personen oder Kadern dauert etwa eine Minute, weil ein lokaler Zwischenspeicher gebaut wird.
-- Die Personensuche kann Leute übersehen.
-- Regionalstaffeln gibt es nur mit Aufstiegsplayoff.
-- Zu Beginn jeder Sitzung fragt die KI, wo der Benutzerordner des Spiels liegt. Der im Spiel eingestellte Ordner wird vorgeschlagen.
+> [!NOTE]
+> Frühe Version. Die neueren Bausteine (Spieler und Personal, Medien, Regionalstaffeln mit direktem Aufstieg, Zusammenführen) sind automatisch getestet, aber noch nicht im Spiel erprobt. Auch die DDR-Datei ist nicht über mehrere Spielzeiten geprüft.
+
+**Das geht noch nicht**
+
+- Neue Nationen anlegen.
+- Schiedsrichter und Berater neu anlegen (ändern geht) und Personen aus der Grunddatenbank löschen.
+- Medien nachschlagen, die nur in der Datenbank des Spiels stehen.
+- Direkten Aufstieg und Playoff in einer Regionalebene mischen.
+
+<details>
+<summary><b>Was nicht gelesen werden kann</b></summary>
+
+<br/>
+
+- Attribute des Personals, Vertragsklauseln, Spielgewohnheiten, Verletzungen, Laufbahnen und Vereinsfinanzen.
+- Ob jemand im Kader nur ausgeliehen ist; Verträge von Leihspielern sind nicht geprüft.
+- Einzelne Personen und Kadereinträge, die sich nicht sicher zuordnen lassen. Sie werden gezählt, nicht geraten.
+- Editor-Dateien (`.fmf`, außer Medien) und Spielstände: Nachgeschlagen wird in der Basisdatenbank deiner Installation.
+
+</details>
+
+Die erste Frage nach Personen oder Kadern dauert ein paar Minuten, weil ein lokaler Zwischenspeicher gebaut wird.
 
 ## 📚 Mehr
 
