@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/img/banner-en.svg" alt="FM27 Database Builder" width="100%"></p>
+<p align="center"><img src="docs/img/header-en.svg" alt="FM27 Database Builder" width="100%"></p>
 
 <p align="center">**🇬🇧 English** &nbsp;·&nbsp; [🇩🇪 Deutsch](README.de.md)</p>
 
@@ -6,6 +6,7 @@
 
 ![FM27](https://img.shields.io/badge/Football%20Manager-27-127a4a)
 ![Claude Code](https://img.shields.io/badge/Claude%20Code-Plugin-d97757)
+![Codex CLI](https://img.shields.io/badge/Codex%20CLI-MCP-10a37f)
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776ab)
 ![MIT](https://img.shields.io/badge/License-MIT-lightgrey)
 

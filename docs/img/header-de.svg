@@ -12,8 +12,8 @@
 <ellipse cx="70" cy="18" rx="66" ry="20"/><path d="M4 18v88c0 11 30 20 66 20s66-9 66-20V18"/>
 <path d="M4 62c0 11 30 20 66 20s66-9 66-20"/></g>
 <g font-family="Segoe UI, Helvetica, Arial, sans-serif">
-<text x="72" y="92" font-size="22" letter-spacing="5" fill="#7df0a8">FOR CLAUDE CODE AND CODEX CLI</text>
+<text x="72" y="92" font-size="22" letter-spacing="5" fill="#7df0a8">DATENBANK-WERKZEUGE MIT KI</text>
 <text x="72" y="168" font-size="66" font-weight="700" fill="#fff">FM27 Database Builder</text>
-<text x="72" y="220" font-size="26" fill="#d5f5e3">Describe it in plain words. Your AI builds the .fmf.</text>
-<rect x="72" y="258" width="85" height="40" rx="20" fill="#fff" opacity="0.12"/><text x="114.5" y="284" text-anchor="middle" font-size="18" fill="#eafff2">Clubs</text><rect x="171" y="258" width="107" height="40" rx="20" fill="#fff" opacity="0.12"/><text x="224.5" y="284" text-anchor="middle" font-size="18" fill="#eafff2">Leagues</text><rect x="292" y="258" width="107" height="40" rx="20" fill="#fff" opacity="0.12"/><text x="345.5" y="284" text-anchor="middle" font-size="18" fill="#eafff2">Nations</text><rect x="413" y="258" width="96" height="40" rx="20" fill="#fff" opacity="0.12"/><text x="461.0" y="284" text-anchor="middle" font-size="18" fill="#eafff2">People</text>
+<text x="72" y="220" font-size="26" fill="#d5f5e3">Beschreib es in normaler Sprache. Deine KI baut die .fmf.</text>
+<rect x="72" y="258" width="107" height="40" rx="20" fill="#fff" opacity="0.12"/><text x="125.5" y="284" text-anchor="middle" font-size="18" fill="#eafff2">Vereine</text><rect x="193" y="258" width="85" height="40" rx="20" fill="#fff" opacity="0.12"/><text x="235.5" y="284" text-anchor="middle" font-size="18" fill="#eafff2">Ligen</text><rect x="292" y="258" width="118" height="40" rx="20" fill="#fff" opacity="0.12"/><text x="351.0" y="284" text-anchor="middle" font-size="18" fill="#eafff2">Nationen</text><rect x="424" y="258" width="118" height="40" rx="20" fill="#fff" opacity="0.12"/><text x="483.0" y="284" text-anchor="middle" font-size="18" fill="#eafff2">Personen</text>
 </g></g></svg>
