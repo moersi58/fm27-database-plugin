@@ -47,10 +47,13 @@ database; the game fills it.
 - Attributes that are left out are filled by the game. A negative value is one of the editor's random
   ranges; `potential_ability` -10 to -1 (and in between, like -85) likewise.
 - Lists take rows: `second_nations`, `languages`, `playing_history`, `non_playing_history`,
-  `achievements`, `favourite_clubs`, `trained_in_nation`, `trained_at_club`, `days_at_club`, e.g.
+  `achievements`, `favourite_clubs`, `favourite_people`, `disliked_people`, `injuries`,
+  `award_bonuses`, `trained_in_nation`, `trained_at_club`, `days_at_club`, e.g.
   `"playing_history": [{"year": 2025, "club": <dbid>, "apps": 20, "goals": 3}]`.
   Rows are added; nothing is removed.
-- Languages are given by DBID; their names cannot be looked up.
+- Languages, injuries and awards are given by DBID; their names cannot be looked up.
+- A person in a list is `{"dbid": .., "rdui": ..}` from `people_find`, or the name of one created
+  earlier in the same list: `"disliked_people": [{"person": {...}, "level": 70}]`.
 - A club created earlier in the same list can be named as the person's `club`.
 
 ## Newspapers, broadcasters, fan media and journalists

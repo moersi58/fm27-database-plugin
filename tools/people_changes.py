@@ -48,7 +48,8 @@ ALIASES = {
     "international_goals": "Pigl", "u21_apps": "Puia", "u21_goals": "Puig", "languages": "PElg",
     "days_at_club": "Pdcn", "playing_history": "Plhs", "non_playing_history": "Pnph",
     "achievements": "Pacl", "favourite_clubs": "Pfvc", "trained_in_nation": "Phgn",
-    "trained_at_club": "Phgc", "agent": "Pagt",
+    "trained_at_club": "Phgc", "agent": "Pagt", "favourite_people": "Pfvp",
+    "disliked_people": "Pdsp", "injuries": "Pijl", "award_bonuses": "Pabl",
 }
 _PLAYER_ALIASES = {
     **POSITIONS,
@@ -80,7 +81,14 @@ LIST_ROWS: dict[str, dict] = {
     "Phgc": {"club": None, "hgty": 1},
     "Pacl": {"team": None, "comp": None, "plac": 1, "date": None, "year": None, "ajob": None,
              "prom": False, "otea": None, "wgps": False},
+    "Pfvp": {"leve": 100, "pers": None, "perm": False, "rrea": 1},
+    "Pdsp": {"leve": 100, "pers": None, "perm": False},
+    "Pijl": {"inju": None, "stdt": _NO_DATE, "endt": _NO_DATE, "futu": False, "perm": False, "seve": 0,
+             "pret": False, "side": None},
+    "Pabl": {"abaw": None, "abch": 0},
 }
+# Columns the editor writes as text in a new value and as a number in the row state.
+_TEXT_VALUES = {("Pijl", "side")}
 COLUMN_ALIASES = {
     "PElg": {"language": "lang", "proficiency": "prof"},
     "Pdcn": {"club": "Ttea", "nation": "Ttea"},
@@ -93,10 +101,15 @@ COLUMN_ALIASES = {
     "Phgc": {"type": "hgty"},
     "Pacl": {"club": "team", "competition": "comp", "type": "plac", "job": "ajob",
              "opposition": "otea"},
+    "Pfvp": {"person": "pers", "level": "leve", "reason": "rrea", "permanent": "perm"},
+    "Pdsp": {"person": "pers", "level": "leve", "permanent": "perm"},
+    "Pijl": {"injury": "inju", "start": "stdt", "end": "endt", "future": "futu", "permanent": "perm",
+             "severity": "seve"},
+    "Pabl": {"award": "abaw", "amount": "abch"},
 }
 # Tag of the pointer inside a list row, by target table.
 _ROW_POINTERS = {"team": "Ttea", "club": "Cclu", "nation": "Nnat", "language": "lang",
-                 "competition": "comp"}
+                 "competition": "comp", "person": "Pers", "injury": "injr", "award": "awrd"}
 _HIDDEN_TYPES = ("button", "label", "colour")
 _RESERVED = {"table", "type", "mode", "action", "match", "dbid", "uid", "rdui", "attrs",
              "columns", "positions", "attributes"}
@@ -250,6 +263,8 @@ class _Rows:
             return f'{tab}<{element} id="{tag}" value="{number}"/>'
         if cmeta.get("type") == "database_record_unique_id":
             return self._pointer(cmeta, value, tag, depth, in_state)
+        if (self.code, column) in _TEXT_VALUES and not in_state:
+            return f'{tab}<string id="{tag}" value="{self._number(cmeta, value)}"/>'
         if not cmeta or cmeta.get("type") in ("enum", "multiple_enum"):
             return f'{tab}<integer id="{tag}" value="{self._number(cmeta, value)}"/>'
         return self.compiler._render_value_xml(cmeta, value, tag_name=tag, indent=tab)
@@ -271,8 +286,15 @@ class _Rows:
         pointer = _ROW_POINTERS.get(target)
         if not pointer:
             raise ValueError(f"{self.code}.{cmeta['field']}: unsupported target {target!r}")
-        index_type = db_changes_compiler.FK_TARGET[target][0]
-        dbid, uid = self.compiler._resolve_entity(index_type, value)
+        if target == "person":
+            dbid, uid = self._person(value)
+        elif target in ("injury", "award"):
+            # not in db_index: the editor's id, repeated in both halves of the uid
+            dbid = self._number({}, value)
+            uid = (dbid << 32) | dbid
+        else:
+            index_type = db_changes_compiler.FK_TARGET[target][0]
+            dbid, uid = self.compiler._resolve_entity(index_type, value)
         tab = "\t" * depth
         lines = [f'{tab}<record id="{tag}">',
                  f'{tab}\t<unsigned id="id" value="{_key(cmeta["field"] if in_state else "valu")}"/>',
@@ -281,6 +303,21 @@ class _Rows:
             lines.append(f'{tab}\t<integer id="DBID" value="{dbid}"/>')
         lines.append(f"{tab}</record>")
         return "\n".join(lines)
+
+    def _person(self, value) -> tuple[int, int]:
+        """(dbid, uid) of another person: a dict, a name created earlier, or a base database DBID."""
+        if isinstance(value, dict) and value.get("dbid") is not None:
+            dbid = int(value["dbid"])
+            return dbid, int(value.get("uid") or ((int(value.get("rdui") or dbid) << 32) | dbid))
+        text = str(value).strip()
+        if text.isdigit() and int(text) < SYNTHETIC_DBID[0]:
+            # base database people repeat the DBID as their random id
+            return int(text), (int(text) << 32) | int(text)
+        hit = self.compiler.batch_by_name.get(self.compiler._batch_key("person", text, 0))
+        if hit:
+            return hit
+        raise ValueError(f"person {value!r}: give {{'dbid': .., 'rdui': ..}} (see people_find) or the "
+                         "name of a person created earlier in this list")
 
     def _change(self, body: list[str]) -> str:
         value = "\n".join(['\t\t\t<record id="new_value">', *body, "\t\t\t</record>"])

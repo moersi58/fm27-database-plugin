@@ -118,6 +118,23 @@ class TestPeopleChanges(unittest.TestCase):
         self.assertEqual(self._value(records, "Pace"), 20)
         self.assertEqual(self._value(records, "PDpc"), "14")
 
+    def test_injury_dislike_and_award_rows_like_the_editor(self):
+        records, _, _ = self._changes({"table": "player", "mode": "update", "dbid": 7, "rdui": 7, "attrs": {
+            "injuries": [{"injury": 66, "severity": 3, "side": 1}],
+            "disliked_people": [{"person": 85139014, "level": 70}],
+            "award_bonuses": [{"award": 102406, "amount": 500}]}})
+
+        def last(code):
+            return [r.get("nwvl").value for r in records if r.get("prty").value == code][-1]
+
+        side = last("Pijl")
+        self.assertEqual((side.get("valu").wtype, side.get("valu").value), (fmf_codec.WT_STRING, "1"))
+        state = side.get("olvl").value
+        self.assertEqual(state.get("inju").value.get("injr").value, (66, 66))
+        self.assertEqual(state.get("seve").value, 3)
+        self.assertEqual(last("Pdsp").get("valu").value.get("Pers").value, (85139014, 85139014))
+        self.assertEqual(last("Pabl").get("valu").value, 500)
+
     def test_person_fields(self):
         overview = registry.get_handler("person_fields")("player")
         self.assertIn("PDac", overview["fields"])
