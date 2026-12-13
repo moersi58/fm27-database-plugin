@@ -11,7 +11,7 @@
 
 </div>
 
-<p align="center">Build your own Football Manager 27 database extensions and league systems just by describing them to Claude.</p>
+<p align="center">Build your own Football Manager 27 database extensions and league systems just by describing them to an AI assistant: as a plugin for Claude Code, or as an MCP server for GPT via Codex CLI.</p>
 
 > [!IMPORTANT]
 > **No database changes and no game data included.** Everything is read from your own installation, on your own machine.
@@ -38,7 +38,7 @@
 
 ```mermaid
 flowchart LR
-    A(["💬 You describe it"]) --> B["🔎 Claude looks up<br/>your database"] --> C["📦 Builds the .fmf"] --> D(["⚽ You play it in FM27"])
+    A(["💬 You describe it"]) --> B["🔎 The AI looks up<br/>your database"] --> C["📦 Builds the .fmf"] --> D(["⚽ You play it in FM27"])
     D -- "Error log" --> B
 ```
 
@@ -49,6 +49,8 @@ flowchart LR
 - Football Manager 27 and the FM27 Editor (your own copies, Steam)
 - [Claude Code](https://claude.com/claude-code)
 - [uv](https://docs.astral.sh/uv/) &nbsp;(Windows: `winget install --id=astral-sh.uv -e`)
+
+The steps below are for Claude Code. For GPT see [GPT / Codex CLI](#-gpt--codex-cli).
 
 ### 1️⃣ Install the plugin (in Claude Code)
 

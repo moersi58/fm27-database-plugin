@@ -7,7 +7,7 @@
     {
       "name": "fm27-database-plugin",
       "source": "./",
-      "description": "Build your own Football Manager 27 database extensions and leagues by describing them to Claude."
+      "description": "Build your own Football Manager 27 database extensions and leagues by describing them to an AI assistant."
     }
   ]
 }

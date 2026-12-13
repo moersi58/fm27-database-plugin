@@ -11,7 +11,7 @@
 
 </div>
 
-<p align="center">Baue eigene Datenbank-Erweiterungen und Ligasysteme für den <b>Football Manager 27</b>, indem du Claude einfach beschreibst, was du haben willst.</p>
+<p align="center">Baue eigene Datenbank-Erweiterungen und Ligasysteme für den <b>Football Manager 27</b>, indem du einer KI einfach beschreibst, was du haben willst: als Plugin für Claude Code oder als MCP-Server für GPT über Codex CLI.</p>
 
 > [!IMPORTANT]
 > **Ohne Datenbankänderungen und ohne Spieldaten.** Alles wird aus deiner eigenen Installation gelesen, auf deinem eigenen Rechner.
@@ -38,7 +38,7 @@
 
 ```mermaid
 flowchart LR
-    A(["💬 Du beschreibst es"]) --> B["🔎 Claude schlägt in deiner<br/>Datenbank nach"] --> C["📦 Baut die .fmf"] --> D(["⚽ Du spielst sie in FM27"])
+    A(["💬 Du beschreibst es"]) --> B["🔎 Die KI schlägt in deiner<br/>Datenbank nach"] --> C["📦 Baut die .fmf"] --> D(["⚽ Du spielst sie in FM27"])
     D -- "Fehlerprotokoll" --> B
 ```
 
@@ -49,6 +49,8 @@ flowchart LR
 - Football Manager 27 und den FM27 Editor (eigene Lizenz, Steam)
 - [Claude Code](https://claude.com/claude-code)
 - [uv](https://docs.astral.sh/uv/) &nbsp;(Windows: `winget install --id=astral-sh.uv -e`)
+
+Die Schritte hier gelten für Claude Code. Für GPT siehe [GPT / Codex CLI](#-gpt--codex-cli).
 
 ### 1️⃣ Plugin installieren (in Claude Code)
 
