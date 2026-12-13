@@ -120,6 +120,8 @@ def _parse_nations(b9: bytes) -> list[dict]:
         code, o = _rd_str(b9, o)
         _nat, o = _rd_str(b9, o)
         o += 1
+        _nick, o = _rd_str(b9, o)
+        o += 1
         out.append({"dbid": dbid, "rdui": dbid, "name": name, "short_name": short, "code": code})
     return out
 
@@ -172,7 +174,7 @@ def _parse_stadiums(b21: bytes, c21: bytes, cities: list[dict]) -> list[dict]:
         o += 3
         rec_off = 13 + idx * 38
         (city_idx,) = struct.unpack_from("<i", c21, rec_off + 4)
-        lat, lon = struct.unpack_from("<ff", c21, rec_off + 16)
+        lat, lon = struct.unpack_from("<ff", c21, rec_off + 18)
         c_dbid, c_rdui = struct.unpack_from("<II", c21, rec_off + 30)
         if c_dbid != dbid:
             raise ValueError(f"stadium idx={idx} dbid mismatch: lang={dbid} client={c_dbid}")
