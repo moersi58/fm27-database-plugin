@@ -23,8 +23,8 @@ Standalone MCP server and Python tools to build, check, and pack **Football Mana
 ### Windows 10 / 11
 
 ```powershell
-git clone https://github.com/moersi58/fm27-database-claude-plugin.git
-cd fm27-database-claude-plugin
+git clone https://github.com/moersi58/fm27-database-plugin.git
+cd fm27-database-plugin
 py -3 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -e .
@@ -36,8 +36,8 @@ fm27-editor-mcp status
 ### macOS (Apple Silicon & Intel)
 
 ```bash
-git clone https://github.com/moersi58/fm27-database-claude-plugin.git
-cd fm27-database-claude-plugin
+git clone https://github.com/moersi58/fm27-database-plugin.git
+cd fm27-database-plugin
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e .
@@ -52,8 +52,8 @@ Note for macOS: base-DB lookup, schema introspection, surgical XML editing, and 
 
 ```bash
 sudo apt update && sudo apt install -y python3 python3-venv python3-pip
-git clone https://github.com/moersi58/fm27-database-claude-plugin.git
-cd fm27-database-claude-plugin
+git clone https://github.com/moersi58/fm27-database-plugin.git
+cd fm27-database-plugin
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e .
@@ -68,8 +68,8 @@ Works with native Steam (`~/.local/share/Steam`), Flatpak Steam, and Ubuntu Snap
 
 ```bash
 sudo pacman -S --needed python
-git clone https://github.com/moersi58/fm27-database-claude-plugin.git
-cd fm27-database-claude-plugin
+git clone https://github.com/moersi58/fm27-database-plugin.git
+cd fm27-database-plugin
 python -m venv .venv
 source .venv/bin/activate
 pip install -e .

@@ -53,8 +53,8 @@ flowchart LR
 ### 1️⃣ Install the plugin (in Claude Code)
 
 ```text
-/plugin marketplace add moersi58/fm27-database-claude-plugin
-/plugin install fm27-database-builder@fm27-database-claude-plugin
+/plugin marketplace add moersi58/fm27-database-plugin
+/plugin install fm27-database-plugin@fm27-database-plugin
 ```
 
 ### 2️⃣ Restart Claude Code and say **“set up the FM27 editor”**
@@ -66,6 +66,29 @@ flowchart LR
 > 💬 *Create a second-tier league for nation X with 16 clubs.*
 >
 > 💬 *I started a career with the file. What does the game log say?*
+
+## 🤖 GPT / Codex CLI
+
+The tools are a standard MCP server, so they are not tied to Claude. The plugin install above is for Claude Code only; with OpenAI's Codex CLI you add the server yourself. Not tested with Codex yet.
+
+Download and set up once:
+
+```powershell
+git clone https://github.com/moersi58/fm27-database-plugin.git
+```
+```powershell
+uv run --project fm27-database-plugin fm27-editor-mcp init
+```
+
+Then add this to `~/.codex/config.toml`, with your own path:
+
+```toml
+[mcp_servers.fm27-editor]
+command = "uv"
+args = ["run", "--project", "C:\\path\\to\\fm27-database-plugin", "fm27-editor-mcp"]
+```
+
+Tell it to read `skills/fm27-editor/SKILL.md` and `recipes.md` from that folder first. The ChatGPT app cannot start local servers directly, see the [technical reference](docs/reference.md).
 
 ## 🧭 Good to know
 
