@@ -179,12 +179,16 @@ def _find_editor_pids():
         if _sys_mod.platform.startswith("win"):
             out = _sp.run(
                 ["tasklist", "/FI", "IMAGENAME eq editor.exe", "/FO", "CSV", "/NH"],
-                capture_output=True, text=True, timeout=5,
+                capture_output=True, timeout=5,
             )
-            if out.returncode != 0:
-                return None, []
+            # tasklist writes in the console's OEM code page and words its
+            # "nothing found" line in the Windows language. Only the image name
+            # and the PID matter here, and both are ASCII in every code page.
+            text = (out.stdout or b"").decode("ascii", "replace")
+            if out.returncode != 0 or not text.strip():
+                return None, []                       # it always says something
             pids = []
-            for line in (out.stdout or "").splitlines():
+            for line in text.splitlines():
                 if "editor.exe" in line.lower():
                     parts = [p.strip().strip('"') for p in line.split(",")]
                     if len(parts) >= 2 and parts[1].isdigit():
