@@ -143,7 +143,7 @@ class TestFmTools(unittest.TestCase):
         self.assertEqual(len(out), 2)
         self.assertEqual(out[0]["folder"], "editor")
         self.assertEqual(out[1]["folder"], "game")
-        if fm_tools.GAME_DATA_DIR.exists():
+        if fm_tools._paths.game_data_dir().exists():
             self.assertTrue(out[1]["exists"])
 
 

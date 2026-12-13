@@ -45,11 +45,7 @@ class TestDbIndex(unittest.TestCase):
                 self.assertEqual(parsers["_parse_clubs"].call_count, 1)
 
                 os.environ["FM27_BASE_DB_DIR"] = str(root / "b")
-                with self.assertRaisesRegex(ValueError, "rerun fm27-editor-mcp init"):
-                    db_index.get_by_dbid("club", 7)
-                with self.assertRaisesRegex(ValueError, "rerun fm27-editor-mcp init"):
-                    registry.pack_preflight_country("Atlas")
-                self.assertEqual(db_index.build(), index)
+                # A stale index is rebuilt on the next read.
                 self.assertEqual(db_index.get_by_dbid("club", 7)["uid"], (22 << 32) | 7)
 
     @unittest.skipUnless(HAS_BASE_DB, "FM27 base database not installed")

@@ -23,6 +23,13 @@ sys.path.insert(0, str(PACKAGE))
 
 import plan  # noqa: E402
 
+# Never write into the user's real cache: plans, backups and the journal go to a throwaway folder.
+_STATE = tempfile.TemporaryDirectory()
+plan.PLANS_DIR = Path(_STATE.name) / "plans"
+plan.BACKUPS_DIR = Path(_STATE.name) / "backups"
+plan.JOURNAL = Path(_STATE.name) / "applied.jsonl"
+plan.LOCK_PATH = Path(_STATE.name) / ".editor.lock"
+
 # Real field ids from format.fmf: number_rounds is integer 0..20, is_league is
 # boolean. chairperson_title appears nowhere in the authoring schema, which is
 # the point of it.

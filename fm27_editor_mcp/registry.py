@@ -79,6 +79,35 @@ def env_status() -> dict:
     return out
 
 
+def _ask_game_folder() -> dict | None:
+    """Refusal for tools that need the game folder before the user has named it."""
+    if _paths.game_folder_chosen():
+        return None
+    return {"ok": False, "ask_user": True, "candidates": _paths.game_folder_candidates(),
+            "error": "ask the user where the game's user folder is, then call game_folder(use=<path>)"}
+
+
+@register_tool(
+    "game_folder",
+    "The game's user folder (it holds 'editor data', from which the game loads .fmf files). "
+    "Call it without arguments at the start of every session, before the first task that "
+    "writes or checks files for the game. When ask_user is true, ALWAYS ask the user which "
+    "folder to use: offer the candidates (recommended one first) and let them type another "
+    "path, then call again with their answer in use. Never pick for them. The choice lasts "
+    "for this session only.",
+    {"type": "object", "properties": {
+        "use": {"type": "string", "default": "", "description": "Path to the game's user folder"}}})
+def game_folder(use: str = "") -> dict:
+    if use:
+        try:
+            _paths.choose_game_folder(use)
+        except ValueError as exc:
+            return {"ok": False, "error": str(exc), "candidates": _paths.game_folder_candidates()}
+    selected = _paths.game_folder_chosen()
+    return {"ok": True, "candidates": _paths.game_folder_candidates(), "selected": selected,
+            "editor_data": str(_paths.game_data_dir()) if selected else "", "ask_user": not selected}
+
+
 @register_tool(
     "list_editor_data",
     "List .fmf files in the editor's editor-data folder, the game's editor-data "
@@ -88,7 +117,9 @@ def env_status() -> dict:
         "which": {"type": "string",
                   "enum": ["editor", "game", "both"],
                   "default": "both"}}})
-def list_editor_data(which: str = "both") -> list:
+def list_editor_data(which: str = "both") -> list | dict:
+    if which != "editor" and (ask := _ask_game_folder()):
+        return ask
     return fm_tools.list_editor_data(which)
 
 
@@ -451,6 +482,8 @@ def read_editor_log(tail_chars: int = 20000) -> dict:
         "overwrite": {"type": "boolean", "default": False}},
      "required": ["filename"]})
 def sync_to_game(filename: str, overwrite: bool = False) -> dict:
+    if ask := _ask_game_folder():
+        return ask
     plan = _plan()
     pre = plan.preconditions("sync")
     if not pre["ok"]:
@@ -1013,7 +1046,7 @@ def people_find(nation_dbid: int | None = None, birth_nation_dbid: int | None = 
     "and with fmf_path check that the game has the current copy of that file.",
     {"type": "object", "properties": {"fmf_path": {"type": "string", "default": ""}}})
 def game_log_check(fmf_path: str = "") -> dict:
-    return fm_tools.game_log_check(fmf_path)
+    return _ask_game_folder() or fm_tools.game_log_check(fmf_path)
 
 
 @register_tool(

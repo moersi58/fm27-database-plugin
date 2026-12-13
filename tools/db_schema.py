@@ -317,8 +317,11 @@ def _walk_fields(container: ET.Element, table: str, out: dict[str, dict]) -> Non
             _walk_fields(child, table, out)
 
 
+_CACHE_VERSION = 1
+
+
 def build(force: bool = False) -> dict:
-    if CACHE.exists() and not force:
+    if not force and _paths.cache_is_current(CACHE, _CACHE_VERSION, EDITOR_FMF, FORMAT_FMF):
         return json.loads(CACHE.read_text(encoding="utf-8"))
 
     if not EDITOR_FMF.exists():
@@ -371,6 +374,7 @@ def build(force: bool = False) -> dict:
     }
     CACHE.parent.mkdir(parents=True, exist_ok=True)
     CACHE.write_text(json.dumps(payload, indent=1), encoding="utf-8")
+    _paths.mark_cache(CACHE, _CACHE_VERSION, EDITOR_FMF, FORMAT_FMF)
     return payload
 
 

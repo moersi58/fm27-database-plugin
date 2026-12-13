@@ -165,11 +165,15 @@ def _db_fields(arch: fmf_codec.FmfArchive) -> dict[str, dict[str, str]]:
     return out
 
 
+_CACHE_VERSION = 1
+
+
 def build(force: bool = False) -> dict:
-    if CACHE.exists() and not force:
+    sources = (_paths.format_fmf_path(), _paths.editor_fmf_path())
+    if not force and _paths.cache_is_current(CACHE, _CACHE_VERSION, *sources):
         return json.loads(CACHE.read_text(encoding="utf-8"))
-    fmt_arch = fmf_codec.read_fmf((EDITOR_ROOT / "data" / "format.fmf").read_bytes())
-    edt_arch = fmf_codec.read_fmf((EDITOR_ROOT / "shared" / "data" / "editor.fmf").read_bytes())
+    fmt_arch = fmf_codec.read_fmf(sources[0].read_bytes())
+    edt_arch = fmf_codec.read_fmf(sources[1].read_bytes())
     xml_fields, xml_enums = _parse_format_xml(fmt_arch)
     cache = {
         "xml_fields": xml_fields,
@@ -178,6 +182,7 @@ def build(force: bool = False) -> dict:
     }
     CACHE.parent.mkdir(parents=True, exist_ok=True)
     CACHE.write_text(json.dumps(cache), encoding="utf-8")
+    _paths.mark_cache(CACHE, _CACHE_VERSION, *sources)
     return cache
 
 

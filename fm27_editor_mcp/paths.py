@@ -6,9 +6,11 @@ nothing hardcodes a username or machine-specific mount point.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 GAME_APP_ID = "4530370"
@@ -137,6 +139,23 @@ def editor_exe() -> Path:
     return ed / "editor.exe"
 
 
+def _documents_dir() -> Path:
+    """The Documents folder; on Windows it can be moved, for example into OneDrive."""
+    fallback = Path.home() / "Documents"
+    if not sys.platform.startswith("win"):
+        return fallback
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as key:
+            value = winreg.QueryValueEx(key, "Personal")[0]
+    except OSError:
+        return fallback
+    if value.lower() == r"%userprofile%\documents":
+        return fallback
+    return Path(os.path.expandvars(value))
+
+
 def _si_user_root(app_id: str, product_name: str, appdata: bool = False) -> Path:
     plat = _platform()
     home = Path.home()
@@ -144,7 +163,7 @@ def _si_user_root(app_id: str, product_name: str, appdata: bool = False) -> Path
         if appdata:
             local = Path(os.environ.get("LOCALAPPDATA", str(home / "AppData" / "Local")))
             return local / "Sports Interactive" / product_name
-        return home / "Documents" / "Sports Interactive" / product_name
+        return _documents_dir() / "Sports Interactive" / product_name
     if plat == "macos":
         return home / "Library" / "Application Support" / "Sports Interactive" / product_name
     pfx_user = _find_compatdata(app_id) / "pfx" / "drive_c" / "users" / "steamuser"
@@ -153,18 +172,90 @@ def _si_user_root(app_id: str, product_name: str, appdata: bool = False) -> Path
     return pfx_user / "Documents" / "Sports Interactive" / product_name
 
 
+def configured_user_dir(app_id: str, product_name: str) -> Path | None:
+    """User folder the game or editor itself has stored in its preferences."""
+    prefs = _si_user_root(app_id, product_name, appdata=True) / "Preferences"
+    found = sorted(prefs.glob("version */user_data_location.xml"),
+                   key=lambda p: p.stat().st_mtime, reverse=True)
+    for path in found:
+        try:
+            node = ET.fromstring(path.read_bytes()).find("string[@id='value']")
+        except (OSError, ET.ParseError):
+            continue
+        value = node.get("value", "") if node is not None else ""
+        if value and Path(value).is_dir():
+            return Path(value)
+    return None
+
+
+def _last_game_folder_file() -> Path:
+    return cache_file("game_folder.txt")
+
+
+def game_folder_candidates() -> list[dict]:
+    """Possible game user folders, the most likely one first and marked recommended."""
+    found: list[tuple[Path, str]] = []
+    configured = configured_user_dir(GAME_APP_ID, "Football Manager 27")
+    if configured:
+        found.append((configured, "set in the game"))
+    memory = _last_game_folder_file()
+    if memory.is_file():
+        found.append((Path(memory.read_text(encoding="utf-8").strip()), "used last time"))
+    found.append((_si_user_root(GAME_APP_ID, "Football Manager 27"), "default in Documents"))
+    out: list[dict] = []
+    seen: set[str] = set()
+    for folder, source in found:
+        key = os.path.normcase(os.path.abspath(folder))
+        if key in seen or not folder.is_dir():
+            continue
+        seen.add(key)
+        data = folder / EDITOR_DATA_SUBDIR
+        out.append({"path": str(folder), "source": source,
+                    "fmf_files": len(list(data.glob("*.fmf"))), "recommended": not out})
+    return out
+
+
+def game_folder_chosen() -> str:
+    """The folder chosen for this session (or set by the user's environment), else ''."""
+    data = os.environ.get("FM27_GAME_DATA_DIR")
+    if data:
+        return str(Path(data).expanduser().parent)
+    return os.environ.get("FM27_GAME_USER_DIR", "")
+
+
+def choose_game_folder(path: str) -> Path:
+    """Select the game user folder for this session and remember it as a suggestion."""
+    folder = Path(path.strip().strip('"')).expanduser()
+    if folder.name.lower() == EDITOR_DATA_SUBDIR:
+        folder = folder.parent
+    markers = (EDITOR_DATA_SUBDIR, "games", "graphics", "tactics")
+    if not any((folder / name).is_dir() for name in markers):
+        raise ValueError(f"{folder} does not look like the game's user folder (no 'editor data' or 'games' in it)")
+    os.environ["FM27_GAME_USER_DIR"] = str(folder)
+    memory = _last_game_folder_file()
+    memory.parent.mkdir(parents=True, exist_ok=True)
+    memory.write_text(str(folder), encoding="utf-8")
+    return folder
+
+
 def game_data_dir() -> Path:
     env = os.environ.get("FM27_GAME_DATA_DIR")
     if env:
         return Path(env).expanduser()
-    return _si_user_root(GAME_APP_ID, "Football Manager 27") / EDITOR_DATA_SUBDIR
+    chosen = os.environ.get("FM27_GAME_USER_DIR")
+    if chosen:
+        return Path(chosen).expanduser() / EDITOR_DATA_SUBDIR
+    # Not chosen yet: best guess for status output. Tools that write ask first.
+    folder = configured_user_dir(GAME_APP_ID, "Football Manager 27")
+    return (folder or _si_user_root(GAME_APP_ID, "Football Manager 27")) / EDITOR_DATA_SUBDIR
 
 
 def editor_data_dir() -> Path:
     env = os.environ.get("FM27_EDITOR_DATA_DIR")
     if env:
         return Path(env).expanduser()
-    return _si_user_root(EDITOR_APP_ID, "Editor 27") / EDITOR_DATA_SUBDIR
+    folder = configured_user_dir(EDITOR_APP_ID, "Editor 27")
+    return (folder or _si_user_root(EDITOR_APP_ID, "Editor 27")) / EDITOR_DATA_SUBDIR
 
 
 def editor_prefs_dir() -> Path:
@@ -294,6 +385,36 @@ def cache_dir() -> Path:
 
 def cache_file(name: str) -> Path:
     return cache_dir() / name
+
+
+def source_stamp(version: int, *sources: Path) -> str:
+    """Fingerprint of the files a cache was built from.
+
+    Only size and mtime: inode, device and ctime differ between Python versions.
+    """
+    files: dict[str, object] = {"format": version}
+    for path in sources:
+        try:
+            stat = path.stat()
+        except FileNotFoundError:
+            files[str(path)] = None
+        else:
+            files[str(path)] = [stat.st_size, stat.st_mtime_ns]
+    return json.dumps(files, sort_keys=True)
+
+
+def cache_is_current(cache: Path, version: int, *sources: Path) -> bool:
+    """True if the cache can be reused. Without the source files it cannot be rebuilt."""
+    if not cache.exists():
+        return False
+    if not all(path.exists() for path in sources):
+        return True
+    mark = cache.with_name(cache.name + ".source")
+    return mark.exists() and mark.read_text(encoding="utf-8") == source_stamp(version, *sources)
+
+
+def mark_cache(cache: Path, version: int, *sources: Path) -> None:
+    cache.with_name(cache.name + ".source").write_text(source_stamp(version, *sources), encoding="utf-8")
 
 
 def db_index_path() -> Path:

@@ -214,8 +214,14 @@ def _extract_from_exe(exe_path: Path) -> tuple[dict[str, str], list[list[list]],
     return xml_to_4cc, enum_tables, scoped
 
 
+_CACHE_VERSION = 1
+
+
 def build(force: bool = False) -> dict:
-    if CACHE.exists() and not force:
+    sources = (EDITOR_EXE, _paths.format_fmf_path())
+    # A map given through FM27_XML_BINARY_MAP is used as it is.
+    given = bool(os.environ.get("FM27_XML_BINARY_MAP")) and CACHE.exists()
+    if not force and (given or _paths.cache_is_current(CACHE, _CACHE_VERSION, *sources)):
         return json.loads(CACHE.read_text(encoding="utf-8"))
     if not EDITOR_EXE.exists():
         raise FileNotFoundError(f"editor.exe not found at {EDITOR_EXE}")
@@ -265,6 +271,7 @@ def build(force: bool = False) -> dict:
     }
     CACHE.parent.mkdir(parents=True, exist_ok=True)
     CACHE.write_text(json.dumps(payload, indent=1), encoding="utf-8")
+    _paths.mark_cache(CACHE, _CACHE_VERSION, *sources)
     return payload
 
 

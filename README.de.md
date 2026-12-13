@@ -61,6 +61,8 @@
 >
 > 💬 *Wie groß ist das Stadion von Verein X, und auf welcher Ligaebene spielt er?*
 
+**Wo legt dein Spiel seine Dateien ab?** Zu Beginn jeder Sitzung fragt die KI nach dem Benutzerordner des Spiels, in dem `editor data` liegt. Sie schlägt die gefundenen Ordner vor, du kannst auch einen anderen Pfad eingeben.
+
 **Mehrere Datenbankversionen installiert?** Die KI schlägt sie dir zur Auswahl vor und fragt, welche sie lesen soll (FM27-Versionen ab `2700`). Die Wahl gilt für die laufende Sitzung.
 
 <details>
@@ -141,7 +143,7 @@ Die Schritte hier gelten für Claude Code. Für GPT siehe [GPT / Codex CLI](#-gp
 > 💬 *Ich habe mit der Datei eine Karriere gestartet. Was steht im Fehlerprotokoll?*
 
 > [!TIP]
-> **Du hattest schon eine ältere Version?** `/plugin marketplace update fm27-database-plugin` ausführen, Claude Code neu starten und noch einmal „Richte den FM27 Editor ein“ sagen. Der lokale Index muss neu gebaut werden.
+> **Du hattest schon eine ältere Version?** `/plugin marketplace update fm27-database-plugin` ausführen und Claude Code neu starten. Die lokalen Zwischenspeicher bauen sich selbst neu auf.
 
 ## 🤖 GPT / Codex CLI
 
@@ -172,7 +174,7 @@ Lass zuerst `skills/fm27-editor/SKILL.md` und `recipes.md` aus diesem Ordner les
 - Die erste Frage nach Personen oder Kadern dauert etwa eine Minute, weil ein lokaler Zwischenspeicher gebaut wird.
 - Die Personensuche kann Leute übersehen.
 - Regionalstaffeln gibt es nur mit Aufstiegsplayoff.
-- Nach einem Spiel- oder Plugin-Update die Einrichtung wiederholen.
+- Zu Beginn jeder Sitzung fragt die KI, wo der Benutzerordner des Spiels liegt. Der im Spiel eingestellte Ordner wird vorgeschlagen.
 
 ## 📚 Mehr
 

@@ -428,8 +428,7 @@ def _source_identity(base: Path) -> str:
                 raise
             files[name] = None
         else:
-            files[name] = [str(path.resolve()), stat.st_dev, stat.st_ino, stat.st_size,
-                           stat.st_mtime_ns, stat.st_ctime_ns]
+            files[name] = [str(path.resolve()), stat.st_size, stat.st_mtime_ns]
     return json.dumps(files, sort_keys=True)
 
 
@@ -666,12 +665,15 @@ def _connect(index_path: Path | None = None, *, read_only: bool = False) -> sqli
     conn = sqlite3.connect(uri, uri=True)
     if path == default:
         try:
-            source = _source_identity(_paths.base_db_dir())
-            if not _index_matches(conn, source):
-                raise ValueError("FM27 entity index does not match the selected database; rerun fm27-editor-mcp init")
+            current = _index_matches(conn, _source_identity(_paths.base_db_dir()))
         except BaseException:
             conn.close()
             raise
+        if not current:
+            # Game update, other database version or plugin update: rebuild instead of failing.
+            conn.close()
+            build(out_path=path)
+            conn = sqlite3.connect(uri, uri=True)
     conn.row_factory = sqlite3.Row
     return conn
 

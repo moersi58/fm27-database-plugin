@@ -61,6 +61,8 @@
 >
 > 💬 *How big is the stadium of club X, and which league level do they play in?*
 
+**Where does your game keep its files?** At the start of every session the assistant asks for the game's user folder, the one that holds `editor data`. It suggests the folders it finds, and you can type another path.
+
 **Several database versions installed?** The assistant lists them and asks you which one to read (FM27 versions `2700` and newer). The choice lasts for the session.
 
 <details>
@@ -141,7 +143,7 @@ The steps below are for Claude Code. For GPT see [GPT / Codex CLI](#-gpt--codex-
 > 💬 *I started a career with the file. What does the game log say?*
 
 > [!TIP]
-> **Updating from an older version?** Run `/plugin marketplace update fm27-database-plugin`, restart Claude Code and say “set up the FM27 editor” again. The local index has to be rebuilt.
+> **Updating from an older version?** Run `/plugin marketplace update fm27-database-plugin` and restart Claude Code. Local caches rebuild themselves.
 
 ## 🤖 GPT / Codex CLI
 
@@ -172,7 +174,7 @@ Tell it to read `skills/fm27-editor/SKILL.md` and `recipes.md` from that folder 
 - The first people or squad question takes about a minute while a local cache is built.
 - The people search can miss some.
 - Regional divisions only come with a promotion playoff.
-- After a game or plugin update, run the setup again.
+- At the start of each session the assistant asks where the game's user folder is. The folder set in the game is suggested.
 
 ## 📚 More
 

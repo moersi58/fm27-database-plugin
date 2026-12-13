@@ -12,6 +12,7 @@ import hashlib
 import json
 import sys
 from pathlib import Path
+import re
 
 TOOLS = Path(__file__).resolve().parent
 if str(TOOLS) not in sys.path:
@@ -58,6 +59,20 @@ def _comp_dbid(record: fc.TlvRecord) -> int | None:
     return None
 
 
+def current_member_name(name: str, members) -> str:
+    """The installed name of a stock rule file.
+
+    The number at the end is a revision that game updates raise, so take the
+    highest one there is instead of relying on a fixed name.
+    """
+    stem = re.sub(r"_\d+\.dbc$", "", name)
+    pattern = re.compile(re.escape(stem) + r"_(\d+)\.dbc$")
+    revisions = [(int(m.group(1)), member) for member in members if (m := pattern.match(member))]
+    if not revisions:
+        raise FileNotFoundError(f"no stock rule file like {name!r} in sicomps/comps.dbc")
+    return max(revisions)[1]
+
+
 def _load_sicomps_member(name: str) -> fc.TlvRecord:
     raw: bytes | None = None
     for base in (paths.game_dir(), paths.editor_dir()):
@@ -68,7 +83,8 @@ def _load_sicomps_member(name: str) -> fc.TlvRecord:
     if raw is None:
         raise FileNotFoundError("sicomps/comps.dbc not found under game_dir or editor_dir")
     archive = fc.read_fmf(raw[raw.find(b"\x02\x01fmf."):])
-    data = next(member[2] for member in archive.members if member[0] == name)
+    members = {member[0]: member[2] for member in archive.members}
+    data = members[current_member_name(name, members)]
     for offset in range(0, 64):
         try:
             record, end = fc._decode_record(data, offset)

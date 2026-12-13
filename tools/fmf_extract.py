@@ -115,17 +115,17 @@ def _extract_zstandard(src: bytes) -> bytes:
     dctx = _zstandard.ZstdDecompressor()
     out = bytearray()
     pos = 0
+    mv = memoryview(src)
     while pos + 4 <= len(src) and src[pos:pos + 4] == MAGIC:
+        dec = dctx.decompressobj()
         try:
-            with dctx.stream_reader(io.BytesIO(src[pos:]), read_across_frames=False) as reader:
-                chunk = reader.read()
-                consumed = reader.tell()
-            out += chunk
-            if consumed <= 0:
-                break
-            pos += consumed
+            chunk = dec.decompress(mv[pos:])
         except _zstandard.ZstdError:
             break
+        if not dec.eof:
+            break
+        out += chunk
+        pos = len(src) - len(dec.unused_data)
     return bytes(out)
 
 

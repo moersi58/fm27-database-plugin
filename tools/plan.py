@@ -556,7 +556,7 @@ def _gate1(text):
     tree = _schema()
     fd, tmp = tempfile.mkstemp(suffix=".xml", dir=str(_plans_dir()))
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
             fh.write(text)
         result = fmf_tree.check_file(Path(tmp), tree)
     finally:
@@ -731,7 +731,7 @@ def _keep_pre_image(plan_id, text):
     """The bytes an apply is about to replace, so the apply can be undone."""
     BACKUPS_DIR.mkdir(parents=True, exist_ok=True)
     path = BACKUPS_DIR / (plan_id + ".pre")
-    with open(path, "w", encoding="utf-8") as fh:
+    with open(path, "w", encoding="utf-8", newline="") as fh:
         fh.write(text)
         fh.flush()
         os.fsync(fh.fileno())
@@ -954,7 +954,7 @@ def _apply_locked(plan, out_path, force):
         if wrote_to_something_else and destination.exists():
             # A plan is bound to one document. Writing its result over an
             # unrelated file would be the worst kind of success.
-            held = destination.read_text(encoding="utf-8", errors="replace")
+            held = destination.read_bytes().decode("utf-8", errors="replace")
             if sha(held) != plan["source_sha256"]:
                 return {"applied": False,
                         "refused": "%s already holds a different document "
@@ -994,7 +994,7 @@ def _apply_locked(plan, out_path, force):
 
         destination.parent.mkdir(parents=True, exist_ok=True)
         tmp = destination.with_suffix(destination.suffix + ".tmp")
-        with open(tmp, "w", encoding="utf-8") as fh:
+        with open(tmp, "w", encoding="utf-8", newline="") as fh:
             fh.write(new_text)
             fh.flush()
             os.fsync(fh.fileno())

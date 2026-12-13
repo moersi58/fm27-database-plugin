@@ -23,6 +23,15 @@ All generated caches (`db_index.sqlite`, `schema_cache.json`, `db_schema.json`, 
 For what the user wants to achieve (rename, new league, moving clubs, reviving a nation, bulk
 changes), read [recipes.md](recipes.md) first.
 
+## Where the Game Folder Is (ask every session)
+
+Call `game_folder` at the start of every session, before anything that builds, copies or checks
+files for the game. When `ask_user` is true, always ask the user which folder to use (the question
+tool if the client has one, otherwise a numbered list): the candidates with the recommended one
+first, and the option to type another path. Then call `game_folder(use=<path>)`. Never pick for the
+user, even if there is only one candidate. An `out_path` for the game goes into the returned
+`editor_data` folder.
+
 ## Which Database Version
 
 Call `db_version` before the first database task of a session. When `ask_user` is true, propose the

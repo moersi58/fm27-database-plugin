@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Use for the first-time setup of the fm27-database-plugin plugin, after an update of it or of FM27, or when its tools are missing or report missing caches.
+description: Use for the first-time setup of the fm27-database-plugin plugin, or when its tools are missing or report missing caches.
 ---
 
 # Set up the FM27 editor tools
@@ -12,7 +12,7 @@ and FM27 Editor installs.
    restart Claude Code:
    - Windows: `winget install --id=astral-sh.uv -e`
    - macOS / Linux: see https://docs.astral.sh/uv/
-2. Build the caches (takes a while; repeat after a game or plugin update with `--force`):
+2. Build the caches (takes a while; after a game or plugin update they rebuild themselves):
 
        uv run --project "${CLAUDE_PLUGIN_ROOT}" fm27-editor-mcp init
 

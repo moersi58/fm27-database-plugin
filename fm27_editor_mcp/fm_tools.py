@@ -15,7 +15,6 @@ from . import paths as _paths
 # --- paths resolved cross-platform via fm27_editor_mcp.paths (env-overridable) ---
 EDITOR_EXE = _paths.editor_exe()
 EDITOR_DATA_DIR = _paths.editor_data_dir()
-GAME_DATA_DIR = _paths.game_data_dir()
 DB_VERSIONS_DIR = _paths.db_versions_dir()
 
 AFE_MAGIC = b"\x02\x01afe."
@@ -30,7 +29,7 @@ def list_editor_data(which="both"):
     if which in ("editor", "both"):
         dirs.append(("editor", EDITOR_DATA_DIR))
     if which in ("game", "both"):
-        dirs.append(("game", GAME_DATA_DIR))
+        dirs.append(("game", _paths.game_data_dir()))
     out = []
     for label, d in dirs:
         if not d.exists():
@@ -114,13 +113,14 @@ def rebase_xml(xml_text, target_db=TARGET_DB_VERSION,
 def sync_to_game(filename, overwrite=False, src_dir=None):
     """Copy a .fmf from Editor 27/editor data to the game folder."""
     src = Path(src_dir) if src_dir else EDITOR_DATA_DIR / filename
-    dst = GAME_DATA_DIR / filename
+    game_data = _paths.game_data_dir()
+    dst = game_data / filename
     if not src.exists():
         return {"ok": False, "error": "source not found: %s" % src}
     if dst.exists() and not overwrite:
         return {"ok": False,
                 "error": "destination exists (pass overwrite=True): %s" % dst}
-    GAME_DATA_DIR.mkdir(parents=True, exist_ok=True)
+    game_data.mkdir(parents=True, exist_ok=True)
     shutil.copy2(src, dst)
     return {"ok": True, "src": str(src), "dst": str(dst),
             "size": dst.stat().st_size}
@@ -213,16 +213,18 @@ def editor_state():
     """
     running, pids = _find_editor_pids()
     armed = test_mode_enabled()
+    game_data = _paths.game_data_dir()
     return {
         "editor_running": running,
         "editor_pids": pids,
         "test_mode_armed": "yes" if armed["enabled"] else "no",
         "editor_exe_present": "yes" if EDITOR_EXE.exists() else "no",
         "data_dirs_present": ("yes" if EDITOR_DATA_DIR.is_dir()
-                              and GAME_DATA_DIR.is_dir() else "no"),
+                              and game_data.is_dir() else "no"),
         "paths": {"editor_exe": str(EDITOR_EXE),
                   "editor_data": str(EDITOR_DATA_DIR),
-                  "game_data": str(GAME_DATA_DIR)},
+                  "game_data": str(game_data)},
+        "game_folder_chosen": bool(_paths.game_folder_chosen()),
     }
 
 
@@ -248,11 +250,12 @@ def game_log_check(fmf_path=""):
             match = re.search(r"Comp ID (\d+)", line)
             name = names.get(int(match.group(1))) if match else None
             out["messages"].append({"text": line, "competition": name})
-    game_files = sorted(p.name for p in GAME_DATA_DIR.glob("*.fmf"))
+    game_data = _paths.game_data_dir()
+    game_files = sorted(p.name for p in game_data.glob("*.fmf"))
     out["game_fmf_files"] = game_files
     if fmf_path:
         src = Path(fmf_path)
-        copy = GAME_DATA_DIR / src.name
+        copy = game_data / src.name
         out["file"] = {
             "source_exists": src.exists(),
             "in_game_folder": copy.exists(),

@@ -181,7 +181,8 @@ Override any path via environment variables:
 | `FM27_GAME_DIR` | `Football Manager 27` install folder |
 | `FM27_EDITOR_DIR` | `Football Manager 27 Editor` install folder |
 | `FM27_EDITOR_EXE` | Path to `editor.exe` |
-| `FM27_GAME_DATA_DIR` | FM27 `editor data` folder (where New Career loads `.fmf` files) |
+| `FM27_GAME_DATA_DIR` | FM27 `editor data` folder (where New Career loads `.fmf` files); setting it skips the question |
+| `FM27_GAME_USER_DIR` | FM27 user folder (the one holding `editor data`); setting it skips the question |
 | `FM27_EDITOR_DATA_DIR` | Editor 27 `editor data` folder |
 | `FM27_GAME_LOG_DIR` | FM27 `Logs` folder (for `game_log_check`) |
 | `FM27_DB_VERSIONS_DIR` | Base database versions folder (`.../shared/data/database/db`) |
@@ -193,13 +194,22 @@ Override any path via environment variables:
 
 | Category | Tools |
 |---|---|
-| Environment & sync | `env_status`, `list_editor_data`, `sync_to_game`, `rebase_xml`, `compile_runbook` |
+| Environment & sync | `game_folder`, `env_status`, `list_editor_data`, `sync_to_game`, `rebase_xml`, `compile_runbook` |
 | Base DB lookup | `db_version`, `db_lookup` (supports `division_dbid` filter), `club_squad`, `db_free_ids`, `db_compile_changes`, `pack_preflight_country` |
 | Database extensions | `db_build_fmf` (entity specs straight to `.fmf`), `people_find` (by name, nationality and birthplace, heuristic), `game_log_check` |
 | Schema | `schema_find`, `schema_node`, `schema_tree` |
 | Declarative build & `.fmf` | `pyramid_compile` (with L2.5 checks), `compile_fmf`, `fmf_inspect` (cbd `rlgr`, `PLgn`, `meta_verf`, `fles_count`, `fles_comps`), `pack_preflight_packs`, `europe_bundle` |
 | Surgical XML editing | `data_get`, `data_set`, `plan_verify`, `plan_apply`, `plan_revert`, `applied_plans` |
 | Optional Editor CLI | `scenario_build`, `scenario_validate`, `set_test_mode`, `run_tests`, `read_editor_log` |
+
+## Game user folder and caches
+
+The game's user folder is not guessed silently. `list_editor_data`, `sync_to_game` and
+`game_log_check` refuse until `game_folder` has been called with the user's answer. Suggestions come
+from the game's own `user_data_location.xml`, the folder used last time and the default in Documents.
+
+Local caches remember the size and date of the files they were built from and rebuild themselves
+after a game update or a change of database version.
 
 ## Database extensions
 
