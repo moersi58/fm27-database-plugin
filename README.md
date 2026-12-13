@@ -1,6 +1,9 @@
 <p align="center"><img src="docs/img/header-en.svg" alt="FM27 Database Builder" width="100%"></p>
 
-<p align="center">**🇬🇧 English** &nbsp;·&nbsp; [🇩🇪 Deutsch](README.de.md)</p>
+<p align="center">
+<a href="README.md"><img src="https://img.shields.io/badge/ENGLISH-127a4a?style=for-the-badge" alt="English"></a>
+<a href="README.de.md"><img src="https://img.shields.io/badge/DEUTSCH-6e7681?style=for-the-badge" alt="Deutsch"></a>
+</p>
 
 <div align="center">
 
